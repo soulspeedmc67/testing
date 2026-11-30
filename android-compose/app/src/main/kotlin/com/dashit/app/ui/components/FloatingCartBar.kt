@@ -46,6 +46,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -66,6 +70,8 @@ fun FloatingCartBar(
 ) {
     val view = LocalView.current
     val isVisible = items.isNotEmpty()
+    // The wallet comes off the moment something is in the cart, as it will at checkout.
+    val walletOff = walletOffFor(bill.grandTotal, items.isNotEmpty())
 
     AnimatedVisibility(
         visible = isVisible,
@@ -139,14 +145,44 @@ fun FloatingCartBar(
 
                 // Cart texts (View cart • N Items)
                 Column(verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = "View cart",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "View cart",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (walletOff > 0) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "−₹$walletOff wallet",
+                                color = DashitColors.Positive,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
 
-                    val subtext = "$totalCount ${if (totalCount == 1) "Item" else "Items"} · ₹${bill.grandTotal.toInt()}"
+                    val countText = "$totalCount ${if (totalCount == 1) "Item" else "Items"} · "
+                    // With the wallet: the bill struck through, then what is left to pay.
+                    val subtext = buildAnnotatedString {
+                        append(countText)
+                        if (walletOff > 0) {
+                            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = Color.White.copy(alpha = 0.7f))) {
+                                append("₹${bill.grandTotal.toInt()}")
+                            }
+                            append(" ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = Color.White)) {
+                                append("₹${maxOf(0, bill.grandTotal.toInt() - walletOff)}")
+                            }
+                        } else {
+                            append("₹${bill.grandTotal.toInt()}")
+                        }
+                    }
 
                     Text(
                         text = subtext,

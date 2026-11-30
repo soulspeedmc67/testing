@@ -2,6 +2,10 @@ import SwiftUI
 
 struct CartSheetView: View {
     @ObservedObject var cart = CartViewModel.shared
+    /// The wallet and the shop's settings, so the wallet credit shows here the
+    /// moment the cart has something in it.
+    @ObservedObject private var wallet = WalletStore.shared
+    @ObservedObject private var storeStatus = StoreStatusStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var isCheckoutOpen = false
     @State private var isCouponsOpen = false
@@ -111,6 +115,10 @@ struct CartSheetView: View {
                 }
                 itemsCard
                 couponRow
+                if cart.walletOff > 0 {
+                    walletRow
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
                 billCard
             }
             .padding(16)
@@ -139,6 +147,37 @@ struct CartSheetView: View {
 
     /// Coupons: the best code for this cart one tap away, or what the applied
     /// code is saving, with the full list behind "View all coupons".
+    /// What the DASHit wallet takes off this order, and what's left after it.
+    private var walletRow: some View {
+        let off = cart.walletOff
+        let left = max(0, WalletStore.balance(rules: storeStatus.rules, used: wallet.used) - off)
+        return HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(Color.positive)
+                    .frame(width: 34, height: 34)
+                Image(systemName: "wallet.pass.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(CurrencyFormatter.format(Double(off))) off from your DASHit wallet")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.textPrimary)
+                Text(left > 0 ? "\(CurrencyFormatter.format(Double(left))) left in your wallet after this order" : "This uses all of your wallet")
+                    .font(.system(size: 12))
+                    .foregroundColor(.textMuted)
+            }
+            Spacer(minLength: 8)
+            Text("-\(CurrencyFormatter.format(Double(off)))")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .foregroundColor(.positive)
+                .monospacedDigit()
+        }
+        .padding(14)
+        .dashitCard(cardShape)
+    }
+
     private var couponRow: some View {
         let bill = cart.bill
         let best = Coupon.best(forSubtotal: bill.subtotal)
@@ -271,6 +310,9 @@ struct CartSheetView: View {
             if bill.couponDiscount > 0 {
                 billRow("Coupon discount", value: "-\(CurrencyFormatter.format(bill.couponDiscount))", valueColor: .positive)
             }
+            if cart.walletOff > 0 {
+                billRow("DASHit wallet", value: "-\(CurrencyFormatter.format(Double(cart.walletOff)))", valueColor: .positive)
+            }
             Rectangle()
                 .fill(Color.hairline)
                 .frame(height: 1)
@@ -279,10 +321,10 @@ struct CartSheetView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(.textPrimary)
                 Spacer()
-                Text(CurrencyFormatter.format(bill.grandTotal))
+                Text(CurrencyFormatter.format(cart.totalAfterWallet))
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundColor(.textPrimary)
-                    .contentTransition(.numericText(value: bill.grandTotal))
+                    .contentTransition(.numericText(value: cart.totalAfterWallet))
             }
         }
         .padding(14)
@@ -322,11 +364,11 @@ struct CartSheetView: View {
             } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(CurrencyFormatter.format(bill.grandTotal))
+                        Text(CurrencyFormatter.format(cart.totalAfterWallet))
                             .font(.system(size: 17, weight: .bold, design: .rounded))
                             .foregroundColor(.white)
-                            .contentTransition(.numericText(value: bill.grandTotal))
-                        Text("TOTAL")
+                            .contentTransition(.numericText(value: cart.totalAfterWallet))
+                        Text(cart.walletOff > 0 ? "\(CurrencyFormatter.format(Double(cart.walletOff))) OFF FROM WALLET" : "TOTAL")
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.6)
                             .foregroundColor(Color.white.opacity(0.75))

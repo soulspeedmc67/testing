@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -439,15 +440,30 @@ fun StorefrontScreen(
 
             // 2. Sticky Pinned Search Bar & Horizontal Category Tabs (Seamless status bar blend)
             stickyHeader(key = "search_and_tabs") {
+                // At rest the glow runs on behind search and the tabs down to the
+                // page; once pinned it fades to the plain page, as the iPhone
+                // app's PinnedSearchBackdrop does.
+                val pinFade by animateFloatAsState(
+                    targetValue = if (searchPinned) 1f else 0f,
+                    animationSpec = tween(150),
+                    label = "searchPinFade"
+                )
+                val glowMid = if (DashitColors.isDark) GlowMidDark else GlowMidLight
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             if (isSpotlight) {
                                 // Clear at rest so the gold shows through; gold once pinned.
-                                if (searchPinned) SpotlightColors.PageTop else Color.Transparent
-                            } else DashitColors.Surface
+                                Brush.verticalGradient(
+                                    listOf(
+                                        if (searchPinned) SpotlightColors.PageTop else Color.Transparent,
+                                        if (searchPinned) SpotlightColors.PageTop else Color.Transparent
+                                    )
+                                )
+                            } else Brush.verticalGradient(listOf(glowMid, DashitColors.Surface))
                         )
+                        .background(if (isSpotlight) Color.Transparent else DashitColors.Surface.copy(alpha = pinFade))
                         .padding(top = searchTopInset + 4.dp, bottom = 8.dp)
                 ) {
                     // Search Bar
@@ -1035,16 +1051,11 @@ private fun StorefrontHeader(
             .fillMaxWidth()
             .background(
                 if (isSpotlight) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                // The iPhone app's headerGlow, ending at the midpoint the search
+                // bar below carries on from, so the glow runs on without an edge.
                 else Brush.verticalGradient(
-                    colors = if (isDark) listOf(
-                        Color(0xFF8C5D08),
-                        Color(0xFF4C3004),
-                        DashitColors.Surface
-                    ) else listOf(
-                        Color(0xFFFFD9B8),
-                        Color(0xFFFFEBDA),
-                        DashitColors.Surface
-                    )
+                    colors = if (isDark) listOf(Color(0xFF6E4708), GlowMidDark)
+                    else listOf(Color(0xFFFFE3CC), GlowMidLight)
                 )
             )
     ) {
@@ -1408,3 +1419,7 @@ private fun DeliveryAreaSheet(
         }
     }
 }
+
+/** The middle of the iPhone app's header glow: where the header ends and the search bar carries on. */
+private val GlowMidLight = Color(0xFFFAEDE2)
+private val GlowMidDark = Color(0xFF3D290B)

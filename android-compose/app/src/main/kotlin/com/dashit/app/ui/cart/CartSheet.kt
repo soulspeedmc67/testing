@@ -65,6 +65,8 @@ import com.dashit.app.core.design.HapticsManager
 import com.dashit.app.core.design.pressable
 import com.dashit.app.data.ShopRules
 import com.dashit.app.data.StoreStatus
+import com.dashit.app.ui.components.walletLeftAfter
+import com.dashit.app.ui.components.walletOffFor
 import com.dashit.app.data.model.CartBillBreakdown
 import com.dashit.app.data.model.CartItem
 import com.dashit.app.data.model.Coupon
@@ -83,6 +85,9 @@ fun CartSheet(
     val items by cartVm.items.collectAsState()
     val bill by cartVm.bill.collectAsState()
     val coupon by cartVm.coupon.collectAsState()
+    // The DASHit wallet, taken off as soon as the cart has something in it.
+    val walletOff = walletOffFor(bill.grandTotal, items.isNotEmpty())
+    val walletLeft = walletLeftAfter(walletOff)
     // "Remove all" asks once, right in the header, before emptying the cart.
     var isConfirmingClear by remember { mutableStateOf(false) }
 
@@ -292,8 +297,13 @@ fun CartSheet(
                                 )
                             }
 
-                            // 4. Bill Details Card
-                            BillDetailsCard(bill = bill)
+                            // 4. The wallet: what comes off this order, and what's left.
+                            if (walletOff > 0) {
+                                WalletCard(off = walletOff, left = walletLeft)
+                            }
+
+                            // 5. Bill Details Card
+                            BillDetailsCard(bill = bill, walletOff = walletOff)
 
                             Spacer(modifier = Modifier.height(10.dp))
                         }
@@ -301,6 +311,7 @@ fun CartSheet(
 
                     // Sticky Bottom Proceed Bar
                     ProceedBottomBar(
+                        walletOff = walletOff,
                         bill = bill,
                         onProceed = {
                             if (bill.subtotal > 0 && bill.isMinOrderSatisfied) {
@@ -518,7 +529,52 @@ private fun CouponCard(
 }
 
 @Composable
-private fun BillDetailsCard(bill: CartBillBreakdown) {
+private fun WalletCard(off: Int, left: Int) {
+    val cardShape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(DashitColors.SurfaceRaised)
+            .border(1.dp, DashitColors.Hairline, cardShape)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(DashitColors.Positive),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "₹", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "₹$off off from your DASHit wallet",
+                color = DashitColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = if (left > 0) "₹$left left in your wallet after this order" else "This uses all of your wallet",
+                color = DashitColors.TextMuted,
+                fontSize = 12.sp
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "-₹$off",
+            color = DashitColors.Positive,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun BillDetailsCard(bill: CartBillBreakdown, walletOff: Int = 0) {
     val extraLabel = ShopRules.extraChargeTitle(StoreStatus.state.collectAsState().value.rules.extraChargeLabel)
     val cardShape = RoundedCornerShape(14.dp)
 
@@ -577,6 +633,14 @@ private fun BillDetailsCard(bill: CartBillBreakdown) {
             )
         }
 
+        if (walletOff > 0) {
+            BillRow(
+                label = "DASHit wallet",
+                value = "-₹$walletOff",
+                valueColor = DashitColors.Positive
+            )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -597,7 +661,7 @@ private fun BillDetailsCard(bill: CartBillBreakdown) {
             )
 
             Text(
-                text = "₹${bill.grandTotal.toInt()}",
+                text = "₹${maxOf(0, bill.grandTotal.toInt() - walletOff)}",
                 color = DashitColors.TextPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -635,6 +699,7 @@ private fun BillRow(
 @Composable
 private fun ProceedBottomBar(
     bill: CartBillBreakdown,
+    walletOff: Int = 0,
     onProceed: () -> Unit
 ) {
     // Under the shop's minimum order the button says how much is left.
@@ -681,13 +746,13 @@ private fun ProceedBottomBar(
             ) {
                 Column(verticalArrangement = Arrangement.Center) {
                     Text(
-                        text = "₹${bill.grandTotal.toInt()}",
+                        text = "₹${maxOf(0, bill.grandTotal.toInt() - walletOff)}",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "TOTAL",
+                        text = if (walletOff > 0) "₹$walletOff OFF FROM WALLET" else "TOTAL",
                         color = Color.White.copy(alpha = 0.75f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

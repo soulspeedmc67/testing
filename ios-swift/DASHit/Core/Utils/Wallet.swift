@@ -144,3 +144,20 @@ final class WalletStore: ObservableObject {
         UserDefaults.standard.set(true, forKey: Self.welcomeKey)
     }
 }
+
+extension CartViewModel {
+    /// The wallet credit that comes off this cart's whole bill (items and
+    /// fees), shown on the cart bar and in the cart as soon as something is in
+    /// it. The same rule checkout charges with (CheckoutViewModel.walletApplied),
+    /// so the two never disagree; 0 until the shop's settings are live.
+    var walletOff: Int {
+        let store = StoreStatusStore.shared
+        guard store.isLive, !items.isEmpty else { return 0 }
+        return WalletStore.toUse(rules: store.rules, payable: bill.grandTotal, used: WalletStore.shared.used)
+    }
+
+    /// What the shopper pays once the wallet is taken off.
+    var totalAfterWallet: Double {
+        max(0, bill.grandTotal - Double(walletOff))
+    }
+}
