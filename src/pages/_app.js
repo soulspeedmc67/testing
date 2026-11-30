@@ -22,7 +22,7 @@ import LaunchBar from '../components/LaunchBar';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { forceUnlockBodyScroll } from '../lib/useBodyScrollLock';
 
-import { EASE_OUT } from '../lib/motion';
+import { EASE_OUT, SPRING_IOS } from '../lib/motion';
 
 /* The web shop's chrome: cart bar, bottom menu, order tracker. Loaded only on
    shop pages, so the landing page, legal pages and staff consoles don't
@@ -197,6 +197,62 @@ export default function App({ Component, pageProps }) {
 
   // Slow ease applies only for the duration of the splash handoff
   const [isRevealing, setIsRevealing] = useState(false);
+
+  /* How the next screen arrives, as on an iPhone: going deeper ("push")
+     slides it in from the right, going back ("pop", the browser's Back or a
+     swipe) from the left, and switching between the tab-bar screens swaps
+     with no slide at all. Only `transform` moves, so scroll position and
+     fixed bars are untouched; Reduce Motion turns it off (MotionConfig). */
+  const [navMotion, setNavMotion] = useState("none");
+  useEffect(() => {
+    /* Next.js reads the browser's Back before any listener here can, so
+       "back" is told apart from "forward" by the trail of screens visited:
+       arriving at the one before the current is a pop. The place on each
+       screen is kept too, and put back on a pop once the screen has drawn
+       enough to scroll there (the shop's list loads after it appears). */
+    const norm = (u) => String(u || "").split("#")[0].replace(/\/(?=\?|$)/, "") || "/";
+    const isTab = (u) => ["/shop", "/orders", "/categories"].includes(norm(u).split("?")[0]);
+    const trail = [norm(router.asPath)];
+    const places = {};
+    let pending = null;
+    let restoreTimer = null;
+
+    const onStart = (url) => {
+      // The screen being left is the last on the trail (on Back the address bar
+      // already shows the next one).
+      const from = trail[trail.length - 1];
+      const to = norm(url);
+      places[from] = window.scrollY;
+      const pop = trail.length > 1 && trail[trail.length - 2] === to;
+      setNavMotion(isTab(from) && isTab(to) ? "tab" : pop ? "pop" : "push");
+      pending = pop ? { to, y: places[to] || 0 } : null;
+      if (pop) trail.pop();
+      else if (trail[trail.length - 1] !== to) trail.push(to);
+    };
+    const onDone = () => {
+      if (!pending || !pending.y) return;
+      const { y } = pending;
+      pending = null;
+      clearInterval(restoreTimer);
+      const startedAt = Date.now();
+      restoreTimer = setInterval(() => {
+        const reachable = document.documentElement.scrollHeight - window.innerHeight >= y - 4;
+        if (reachable) window.scrollTo(0, y);
+        if (reachable || Date.now() - startedAt > 2500) clearInterval(restoreTimer);
+      }, 50);
+    };
+    router.events.on("routeChangeStart", onStart);
+    router.events.on("routeChangeComplete", onDone);
+    return () => {
+      clearInterval(restoreTimer);
+      router.events.off("routeChangeStart", onStart);
+      router.events.off("routeChangeComplete", onDone);
+    };
+    // The trail lives for the whole visit; re-subscribing on every route would reset it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const slideIn =
+    navMotion === "push" ? { x: 56, opacity: 0.6 } : navMotion === "pop" ? { x: -40, opacity: 0.6 } : false;
 
   // 1. Hide native Capacitor splash screen once web splash is actively rendered
   useEffect(() => {
@@ -495,12 +551,12 @@ export default function App({ Component, pageProps }) {
         ) : (
           <motion.div
             key={router.pathname}
-            initial={splashHolding ? { opacity: 0 } : false}
-            animate={{ opacity: splashHolding ? 0 : 1 }}
+            initial={splashHolding ? { opacity: 0 } : router.pathname === '/xcyop' ? false : slideIn}
+            animate={{ opacity: splashHolding ? 0 : 1, x: 0 }}
             transition={
               splashHolding || isRevealing
                 ? { duration: 0.45, ease: [0.16, 1, 0.3, 1] }
-                : { duration: 0.15, ease: EASE_OUT }
+                : { x: SPRING_IOS, opacity: { duration: 0.18, ease: EASE_OUT } }
             }
             onAnimationComplete={() => {
               if (isRevealing) setIsRevealing(false);
