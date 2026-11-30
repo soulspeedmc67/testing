@@ -4,12 +4,11 @@ import { productImageUrl } from "./ProductImage";
 
 let globalTriggerFly = null;
 
+/* The product used to fly from the button to the cart bar. That animation is
+   gone: the item is added straight away, and the stepper and cart bar show it
+   with their own quick change. Callers keep using this, so nothing else moves. */
 export function triggerFlyToCart(imgUrl, startRect, onLand) {
-  if (globalTriggerFly) {
-    globalTriggerFly(imgUrl, startRect, onLand);
-  } else if (onLand) {
-    onLand();
-  }
+  if (onLand) onLand();
 }
 
 export default function FlyingBadgeOverlay() {

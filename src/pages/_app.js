@@ -30,7 +30,6 @@ import { EASE_OUT } from '../lib/motion';
 const SHOP_ROUTES = ['/shop', '/search', '/categories', '/product', '/checkout', '/offers', '/orders', '/track', '/wishlist', '/account', '/add-address', '/confirm-location', '/login', '/tobacco'];
 const FloatingCartBar = dynamic(() => import('../components/FloatingCartBar'), { ssr: false });
 const BottomNav = dynamic(() => import('../components/BottomNav'), { ssr: false });
-const FlyingBadgeOverlay = dynamic(() => import('../components/FlyingBadgeOverlay'), { ssr: false });
 const DeliveryAreaCheck = dynamic(() => import('../components/DeliveryAreaCheck'), { ssr: false });
 const LiveOrderFloatingTracker = dynamic(() => import('../components/LiveOrderFloatingTracker'), { ssr: false });
 
@@ -545,7 +544,6 @@ export default function App({ Component, pageProps }) {
               </ErrorBoundary>
             )}
             <ErrorBoundary quiet name="cart effects" resetKey={router.pathname}>
-              <FlyingBadgeOverlay />
             </ErrorBoundary>
           </>
         )}

@@ -5,6 +5,10 @@ import { animate } from "animejs";
  * from the source button into the target floating cart bar.
  */
 export function flyToCart(sourceEventOrElement, targetSelector = "#floating-cart-bar", onArrival) {
+  // The fly-to-cart animation is switched off: the item lands at once.
+  if (typeof onArrival === "function") onArrival();
+  return;
+  // eslint-disable-next-line no-unreachable
   if (typeof window === "undefined") return;
 
   let startX = 0;

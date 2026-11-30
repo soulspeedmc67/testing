@@ -74,14 +74,27 @@ module.exports = {
       fontFamily: {
         // Headlines on the marketing page; falls back to the body face, then the system's.
         display: ['Outfit', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Apple's own face first (San Francisco on iPhone, iPad and Mac), as
+        // in the apps; Plus Jakarta Sans stands in where there is no SF.
         sans: [
-          'Plus Jakarta Sans',
           '-apple-system',
           'BlinkMacSystemFont',
+          'SF Pro Text',
+          'SF Pro Display',
+          'Plus Jakarta Sans',
           'Segoe UI',
           'Roboto',
           'sans-serif',
         ],
+      },
+      // iOS's standard ease-out curve and timing for every transition.
+      transitionTimingFunction: {
+        DEFAULT: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+        ios: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+        spring: 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+      transitionDuration: {
+        DEFAULT: '250ms',
       },
       spacing: {
         /**
