@@ -33,9 +33,11 @@ import {
   LayoutGrid,
   Megaphone,
   BellRing,
+  UserCog,
   ChevronDown,
   RotateCcw,
 } from "lucide-react";
+import { canOpenTab, FULL_ACCESS } from "../../lib/adminAccess";
 
 export default function AdminLayout({
   activeTab,
@@ -43,6 +45,8 @@ export default function AdminLayout({
   isStoreOpen,
   currentCloseReason,
   onToggleStoreClick,
+  /** Which sections this account may use; screens it may not are left out of the menu. */
+  access = FULL_ACCESS,
   darkMode,
   toggleDarkMode,
   soundEnabled,
@@ -68,7 +72,7 @@ export default function AdminLayout({
      discounts, the special tab), and the shop itself. The rarely used tools
      wait under "Tools", folded away until it's opened (or until one of its
      screens is the one showing). */
-  const navItems = [
+  const allNavItems = [
     {
       group: "Today",
       items: [
@@ -125,6 +129,7 @@ export default function AdminLayout({
         { id: "analytics", label: "Sales & analytics", icon: BarChart3 },
         { id: "settings", label: "Shop settings", icon: Store },
         { id: "partners", label: "Partners", icon: Users },
+        { id: "team", label: "Team", icon: UserCog },
       ],
     },
     {
@@ -140,6 +145,11 @@ export default function AdminLayout({
       ],
     },
   ];
+
+  // Only the screens this account may open; a group with none left is dropped.
+  const navItems = allNavItems
+    .map((grp) => ({ ...grp, items: grp.items.filter((item) => canOpenTab(access, item.id)) }))
+    .filter((grp) => grp.items.length > 0);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const isGroupOpen = (grp) => !grp.collapsible || moreOpen || grp.items.some((item) => item.id === activeTab);
@@ -238,6 +248,7 @@ export default function AdminLayout({
             that label never rendered at any width. The control was an unlabelled
             coloured dot, which is why the store could not be opened.
           */}
+          {onToggleStoreClick && (
           <button
             type="button"
             onClick={onToggleStoreClick}
@@ -257,6 +268,7 @@ export default function AdminLayout({
             />
             <span>{isStoreOpen ? "Close store" : "Open store"}</span>
           </button>
+          )}
 
           {/* Audio Chime Button & Quick Test — desktop only, to leave the phone
               header room for the control that actually matters. */}

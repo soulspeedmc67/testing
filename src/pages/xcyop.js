@@ -64,7 +64,9 @@ import { TOBACCO_CATEGORY } from "../lib/ageGate";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { clearSavedCopies, rememberCacheVersion } from "../lib/cacheRefresh";
-import { watchAuth, getStaffRole, signInWithEmail, signInWithGoogle, completeGoogleRedirect, signOut } from "../lib/auth";
+import { getAdminAccess, canOpenTab, canUse, firstTab } from "../lib/adminAccess";
+import TeamView from "../components/admin/TeamView";
+import { watchAuth, signInWithEmail, signInWithGoogle, completeGoogleRedirect, signOut } from "../lib/auth";
 import { getPartnerAccess } from "../lib/partners";
 import { watchShopProducts as watchProducts } from "../lib/catalogueFile";
 import {
@@ -273,6 +275,8 @@ export default function AdminAccessGate() {
   const [resetMessage, setResetMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  // Which sections this account may use (src/lib/adminAccess.js).
+  const [adminAccess, setAdminAccess] = useState(null);
 
   /* The session is restored from Firebase Auth, never from a sessionStorage
      flag: a flag is writable from devtools, so trusting it would let anyone
@@ -299,8 +303,9 @@ export default function AdminAccessGate() {
         return;
       }
       setCurrentUid(user.uid);
-      const role = await getStaffRole(user.uid);
-      if (role === "admin") {
+      const access = await getAdminAccess(user.uid);
+      if (access) {
+        setAdminAccess(access);
         setIsAuthenticated(true);
         if (typeof window !== "undefined") {
           sessionStorage.setItem("dashit_admin_email", user.email || "");
@@ -335,8 +340,8 @@ export default function AdminAccessGate() {
         return;
       }
       if (res.user) {
-        const role = await getStaffRole(res.user?.uid);
-        if (role !== "admin") {
+        const access = await getAdminAccess(res.user?.uid);
+        if (!access) {
           if (await getPartnerAccess(res.user?.uid)) {
             window.location.replace("/partner");
             return;
@@ -350,6 +355,7 @@ export default function AdminAccessGate() {
           if (typeof window !== "undefined") {
             sessionStorage.setItem("dashit_admin_email", res.user?.email || "");
           }
+          setAdminAccess(access);
           setIsAuthenticated(true);
         }
       }
@@ -411,8 +417,8 @@ export default function AdminAccessGate() {
         return;
       }
 
-      const role = await getStaffRole(res.user?.uid);
-      if (role !== "admin") {
+      const access = await getAdminAccess(res.user?.uid);
+      if (!access) {
         if (await getPartnerAccess(res.user?.uid)) {
           window.location.replace("/partner");
           return;
@@ -432,6 +438,7 @@ export default function AdminAccessGate() {
       if (typeof window !== "undefined") {
         sessionStorage.setItem("dashit_admin_email", cleanEmail);
       }
+      setAdminAccess(access);
       setIsAuthenticated(true);
     } catch (err) {
       setLoginError(err?.message || "Authentication error. Please check credentials.");
@@ -441,7 +448,7 @@ export default function AdminAccessGate() {
   };
 
   if (isAuthenticated) {
-    return <ProfessionalAdminDashboard isSandbox={false} currentUid={currentUid} />;
+    return <ProfessionalAdminDashboard isSandbox={false} currentUid={currentUid} access={adminAccess} />;
   }
 
   if (isRestoring) {
@@ -599,10 +606,14 @@ function getOrderTimestampMs(order) {
   return 0;
 }
 
-function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
+function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access = null }) {
   const router = useRouter();
   // Tabs: "orders" | "inventory" | "add-product" | "batch-inward" | "catalogue" | "csv" | "catalog-pick" | "offers" | "importer" | "enricher" | "settings"
-  const [activeTab, setActiveTab] = useState("orders");
+  // A team member starts on the first screen they're allowed (src/lib/adminAccess.js).
+  const [activeTab, setActiveTab] = useState(() => firstTab(access));
+  const canOrders = canUse(access, "orders");
+  /** The screen is showing and this account may use it. */
+  const showTab = (id) => activeTab === id && canOpenTab(access, id);
   const [isStoreOpen, setIsStoreOpen] = useState(true);
   const [weatherAlert, setWeatherAlert] = useState(null);
   // The whole config/store document: night charge and petrol settings are read from it.
@@ -843,8 +854,9 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
     const handleNewOrdersList = (incomingOrders = []) => {
       setOrders(incomingOrders);
 
-      // Auto-reconcile inventory for any placed orders so store inventory reflects all purchases
-      incomingOrders.forEach((o) => {
+      // Auto-reconcile inventory for any placed orders so store inventory reflects all purchases.
+      // Only on a console that handles orders: the rules refuse it to anyone else.
+      if (canOrders) incomingOrders.forEach((o) => {
         if (o && o.items && !o.inventoryDeducted && o.status !== "Cancelled") {
           deductInventoryForOrder(o.orderId || o.id, o.items).catch(() => {});
         }
@@ -882,7 +894,8 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
       });
 
       // 3. Trigger chime & visual desktop notification ONLY for genuinely new orders placed while online
-      if (freshOrders.length > 0) {
+      // (to whoever handles orders).
+      if (canOrders && freshOrders.length > 0) {
         freshOrders.forEach((newOrd) => {
           if (soundEnabledRef.current) {
             notifyNewOrder(newOrd);
@@ -940,6 +953,8 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
 
   // 3b. Realtime Distributors watching
   useEffect(() => {
+    // Distributors are part of Stock; nobody else may read them.
+    if (!canUse(access, "stock")) return undefined;
     const unsub = watchDistributors((list) => {
       setDistributors(list || []);
     });
@@ -1878,7 +1893,8 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
       setActiveTab={setActiveTab}
       isStoreOpen={isStoreOpen}
       currentCloseReason={currentCloseReason}
-      onToggleStoreClick={handleToggleStoreClick}
+      onToggleStoreClick={canUse(access, "settings") ? handleToggleStoreClick : null}
+      access={access}
       darkMode={darkMode}
       toggleDarkMode={toggleDarkMode}
       soundEnabled={soundEnabled}
@@ -2033,7 +2049,20 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
           </div>
         )}
       >
-      {activeTab === "orders" && (
+      {!canOpenTab(access, activeTab) && (
+        <div
+          className={`rounded-2xl border p-6 text-center space-y-2 ${
+            darkMode ? "bg-[#14161E] border-zinc-800 text-white" : "bg-white border-slate-200 text-slate-900"
+          }`}
+        >
+          <h2 className="text-base font-black">You don&apos;t have access to this</h2>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">Ask the shop owner to turn it on for you under Team.</p>
+        </div>
+      )}
+
+      {showTab("team") && <TeamView darkMode={darkMode} showToast={showToast} currentUid={currentUid} />}
+
+      {showTab("orders") && (
         <OrderProcessingView
           orders={orders}
           catalogue={catalogue}
@@ -2046,15 +2075,15 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "analytics" && <AnalyticsView orders={orders} darkMode={darkMode} />}
+      {showTab("analytics") && <AnalyticsView orders={orders} darkMode={darkMode} />}
 
-      {activeTab === "drivers" && <RidersMapPanel orders={orders} darkMode={darkMode} />}
+      {showTab("drivers") && <RidersMapPanel orders={orders} darkMode={darkMode} />}
 
-      {activeTab === "drivers" && <LiveDeliveriesPanel orders={orders} darkMode={darkMode} />}
+      {showTab("drivers") && <LiveDeliveriesPanel orders={orders} darkMode={darkMode} />}
 
-      {activeTab === "drivers" && <RiderDistanceView orders={orders} storeConfig={storeConfig} darkMode={darkMode} />}
+      {showTab("drivers") && <RiderDistanceView orders={orders} storeConfig={storeConfig} darkMode={darkMode} />}
 
-      {activeTab === "drivers" && (
+      {showTab("drivers") && (
         <DriversView
           orders={orders}
           darkMode={darkMode}
@@ -2062,11 +2091,11 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "notify" && <NotifyCustomersView darkMode={darkMode} showToast={showToast} />}
+      {showTab("notify") && <NotifyCustomersView darkMode={darkMode} showToast={showToast} />}
 
-      {activeTab === "restock" && <RestockRequestsView darkMode={darkMode} showToast={showToast} onNavigateTab={setActiveTab} />}
+      {showTab("restock") && <RestockRequestsView darkMode={darkMode} showToast={showToast} onNavigateTab={setActiveTab} />}
 
-      {activeTab === "inventory" && (
+      {showTab("inventory") && (
         <InventoryView
           catalogue={catalogue}
           distributors={distributors}
@@ -2083,7 +2112,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "distributors" && (
+      {showTab("distributors") && (
         <DistributorsView
           distributors={distributors}
           catalogue={catalogue}
@@ -2095,7 +2124,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "add-product" && (
+      {showTab("add-product") && (
         <AddProductView
           productForm={productForm}
           setProductForm={setProductForm}
@@ -2112,7 +2141,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "batch-inward" && (
+      {showTab("batch-inward") && (
         <BatchInwardView
           batchInwardList={batchInwardList}
           setBatchInwardList={setBatchInwardList}
@@ -2124,7 +2153,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "catalogue" && (
+      {showTab("catalogue") && (
         <CatalogueView
           catalogue={catalogue}
           onDeleteProduct={handleDeleteProduct}
@@ -2135,7 +2164,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "offers" && (
+      {showTab("offers") && (
         <OffersView
           coupons={coupons}
           onSaveCoupon={handleSaveCoupon}
@@ -2152,13 +2181,13 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "partners" && <PartnersView showToast={showToast} darkMode={darkMode} />}
+      {showTab("partners") && <PartnersView showToast={showToast} darkMode={darkMode} />}
 
-      {activeTab === "spotlight" && (
+      {showTab("spotlight") && (
         <SpotlightEditor catalogue={catalogue} categories={saleCategories} showToast={showToast} darkMode={darkMode} />
       )}
 
-      {activeTab === "csv" && (
+      {showTab("csv") && (
         <CsvInventoryView
           catalogue={catalogue}
           distributors={distributors}
@@ -2169,11 +2198,11 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "photo-review" && <PhotoReviewView catalogue={catalogue} showToast={showToast} />}
+      {showTab("photo-review") && <PhotoReviewView catalogue={catalogue} showToast={showToast} />}
 
-      {activeTab === "shelf-fix" && <ShelfFixView catalogue={catalogue} showToast={showToast} />}
+      {showTab("shelf-fix") && <ShelfFixView catalogue={catalogue} showToast={showToast} />}
 
-      {activeTab === "catalog-pick" && (
+      {showTab("catalog-pick") && (
         <CatalogPickerView
           catalogue={catalogue}
           darkMode={darkMode}
@@ -2181,7 +2210,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "enricher" && (
+      {showTab("enricher") && (
         <CatalogEnricherView
           onSyncProductsToCatalog={async (syncedProducts) => {
             if (!Array.isArray(syncedProducts) || syncedProducts.length === 0) return;
@@ -2196,7 +2225,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "importer" && (
+      {showTab("importer") && (
         <ImporterView
           searchQuery={offSearchQuery}
           setSearchQuery={setOffSearchQuery}
@@ -2209,7 +2238,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "" }) {
         />
       )}
 
-      {activeTab === "settings" && (
+      {showTab("settings") && (
         <StoreControlsView
           showToast={showToast}
           isStoreOpen={isStoreOpen}
