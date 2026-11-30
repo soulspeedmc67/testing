@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Download, Search, ListOrdered } from "lucide-react";
+import { Download, ChevronsUpDown } from "lucide-react";
+import { IOS, Section, Row, SearchField } from "./ios";
 import { triggerCsvDownload } from "../../lib/csvExport";
 import { soldItemsToCsv, istDayKey } from "../../lib/salesAnalytics";
 
@@ -44,108 +45,76 @@ export default function SoldItemsCard({ items = [], rangeLabel = "", rangeId = "
     [items]
   );
 
-  const card = `rounded-2xl border p-4 ${darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"}`;
-  const muted = darkMode ? "text-zinc-400" : "text-slate-500";
-  const strong = darkMode ? "text-white" : "text-slate-900";
-  const field = darkMode ? "bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-500" : "bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400";
-  const rowLine = darkMode ? "border-zinc-800" : "border-slate-100";
+  const shortDay = (ms) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
+  /* The iPhone's "Items sold" list: sort and the totals, a search field, then
+     one row per item with its photo, pieces and money. */
   return (
-    <div className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-        <div>
-          <h3 className={`text-sm font-black flex items-center gap-1.5 ${strong}`}>
-            <ListOrdered className="w-4 h-4 text-[#FF5B00]" /> Every item sold
-          </h3>
-          <p className={`text-[11px] font-semibold ${muted}`}>
-            {items.length} different item{items.length === 1 ? "" : "s"} · {totals.units} pieces · {inr(totals.revenue)}
-            {rangeLabel ? ` · ${rangeLabel}` : ""} · delivered orders
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => triggerCsvDownload(soldItemsToCsv(rows), `dashit-items-sold-${rangeId || "period"}-${istDayKey(Date.now())}.csv`)}
-          disabled={!rows.length}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black disabled:opacity-40 ${
-            darkMode ? "bg-zinc-800 text-zinc-200 hover:bg-zinc-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-          }`}
+    <div className="space-y-3">
+      <Section footer={`${items.length} different item${items.length === 1 ? "" : "s"} · ${totals.units} pieces · ${inr(totals.revenue)}${rangeLabel ? ` · ${rangeLabel}` : ""} · delivered orders`}>
+        <Row label="Sort by">
+          <label className="relative flex items-center gap-1 text-[16px] cursor-pointer ios-secondary">
+            {SORTS.find((x) => x.id === sort)?.label}
+            <ChevronsUpDown className="w-4 h-4" />
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort by" className="ios-keep absolute inset-0 opacity-0 cursor-pointer">
+              {SORTS.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </Row>
+        <Row
+          label="Share as a CSV file"
+          onClick={rows.length ? () => triggerCsvDownload(soldItemsToCsv(rows), `dashit-items-sold-${rangeId || "period"}-${istDayKey(Date.now())}.csv`) : undefined}
         >
-          <Download className="w-3.5 h-3.5" /> CSV
-        </button>
-      </div>
+          <Download className="w-4 h-4" style={{ color: IOS.brand }} />
+        </Row>
+      </Section>
 
-      <div className="flex flex-wrap gap-2 mb-3">
-        <label className="relative flex-1 min-w-[180px]">
-          <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${muted}`} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setShown(PAGE);
-            }}
-            placeholder="Find an item"
-            aria-label="Find an item"
-            className={`w-full h-9 pl-8 pr-3 rounded-xl border text-xs font-semibold outline-none focus:border-[#FF5B00] ${field}`}
-          />
-        </label>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          aria-label="Sort by"
-          className={`h-9 px-3 rounded-xl border text-xs font-bold outline-none focus:border-[#FF5B00] ${field}`}
-        >
-          {SORTS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SearchField
+        value={query}
+        onChange={(v) => {
+          setQuery(v);
+          setShown(PAGE);
+        }}
+        placeholder="Find an item"
+      />
 
       {rows.length === 0 ? (
-        <p className={`text-xs font-semibold py-6 text-center ${muted}`}>
-          {items.length === 0 ? "Nothing delivered in this period." : "No item matches that."}
-        </p>
+        <Section>
+          <div className="ios-row px-4 py-3 text-[15px] ios-secondary">{items.length ? "No item matches that." : "Nothing delivered in this period."}</div>
+        </Section>
       ) : (
-        <div className="overflow-x-auto -mx-1">
-          <table className="w-full text-xs min-w-[520px]">
-            <thead>
-              <tr className={`text-left text-[10.5px] uppercase tracking-wide ${muted}`}>
-                <th className="font-black px-1 pb-2">Item</th>
-                <th className="font-black px-1 pb-2 text-right">Pieces</th>
-                <th className="font-black px-1 pb-2 text-right">Money</th>
-                <th className="font-black px-1 pb-2 text-right">Orders</th>
-                <th className="font-black px-1 pb-2 text-right">Last sold</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, shown).map((p) => (
-                <tr key={p.key} className={`border-t ${rowLine}`}>
-                  <td className="px-1 py-2">
-                    <span className={`font-bold block truncate max-w-[260px] ${strong}`} title={p.name}>
-                      {p.name}
-                    </span>
-                    {p.unit && <span className={`text-[10.5px] font-semibold ${muted}`}>{p.unit}</span>}
-                  </td>
-                  <td className={`px-1 py-2 text-right tabular-nums font-black ${strong}`}>{p.units}</td>
-                  <td className={`px-1 py-2 text-right tabular-nums font-semibold ${strong}`}>{inr(p.revenue)}</td>
-                  <td className={`px-1 py-2 text-right tabular-nums font-semibold ${muted}`}>{p.orders}</td>
-                  <td className={`px-1 py-2 text-right tabular-nums font-semibold whitespace-nowrap ${muted}`}>{soldOn(p.lastMs)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {rows.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className={`mt-3 w-full py-2 rounded-xl text-xs font-black ${darkMode ? "bg-zinc-800 text-zinc-200 hover:bg-zinc-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
-        >
-          Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown} left
-        </button>
+        <Section>
+          {rows.slice(0, shown).map((p) => (
+            <div key={p.key} className="ios-row flex items-center gap-3 px-4 py-2">
+              {p.img && (
+                <span className="w-[42px] h-[42px] rounded-lg bg-white overflow-hidden shrink-0">
+                  <img src={p.img} alt="" className="w-full h-full object-contain" loading="lazy" />
+                </span>
+              )}
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-semibold line-clamp-2">{p.name}</span>
+                <span className="block text-[12px] ios-secondary truncate">
+                  {[p.unit, `in ${p.orders} order${p.orders === 1 ? "" : "s"}`, `last ${shortDay(p.lastMs)}`].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <span className="text-right shrink-0">
+                <span className="block text-[15px] font-bold tabular-nums">{p.units} pcs</span>
+                <span className="block text-[12px] font-medium ios-secondary tabular-nums">{inr(p.revenue)}</span>
+              </span>
+            </div>
+          ))}
+          {rows.length > shown && (
+            <Row onClick={() => setShown((n) => n + PAGE)}>
+              <span className="flex-1 text-center text-[15px] font-semibold" style={{ color: IOS.brand }}>
+                Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}
+              </span>
+            </Row>
+          )}
+        </Section>
       )}
     </div>
   );

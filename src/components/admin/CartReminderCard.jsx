@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShoppingCart, Send } from "lucide-react";
-import AdminSheet from "./AdminSheet";
+import { IOS, Section, Row, ConfirmSheet } from "./ios";
 import { getFirebaseAuth } from "../../lib/firebase";
 
 const ENDPOINT = "https://dashit.co.in/api/push/cart-remind.php";
@@ -73,70 +73,92 @@ export default function CartReminderCard({ darkMode = false, showToast }) {
     }
   };
 
-  const card = darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs";
-  const subtle = darkMode ? "text-zinc-400" : "text-slate-500";
+  const ago = (sec) => {
+    const diff = Math.max(0, Date.now() / 1000 - sec);
+    if (diff < 3600) return `${Math.max(1, Math.floor(diff / 60))} min`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
+    return `${Math.floor(diff / 86400)} d`;
+  };
 
+  /* The iPhone's "Cart reminders": who has a cart waiting, what they'll see,
+     Send, and what went out recently. */
   return (
-    <div className={`rounded-2xl p-5 border space-y-4 ${card}`}>
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-[#FF5B00]/10 flex items-center justify-center shrink-0">
-          <ShoppingCart className="w-5 h-5 text-[#FF5B00]" />
-        </div>
-        <div className="min-w-0">
-          <h2 className="font-black text-base text-slate-900 dark:text-white">Cart reminders</h2>
-          <p className={`text-xs ${subtle}`}>
-            {waiting === null
-              ? "Checking carts…"
-              : waiting === 0
-                ? "Nobody has a cart waiting right now."
-                : `${waiting} shopper${waiting === 1 ? " has" : "s have"} items waiting in their cart.`}
-          </p>
-        </div>
-      </div>
-      <p className={`text-xs ${subtle}`}>
-        Sends &ldquo;Your cart is waiting&rdquo; with how many items they left. Only between 9 AM and 9 PM, never to someone
-        reminded in the last 20 hours. {left} of {perDay} left today.
-      </p>
-      <button
-        type="button"
-        disabled={!canSend}
-        onClick={() => setIsConfirmOpen(true)}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-black text-white bg-[#FF5B00] hover:bg-[#E04800] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-      >
-        <Send className="w-4 h-4" />
-        Send cart reminder
-      </button>
-      {error && !isConfirmOpen && <p className="text-sm font-semibold text-red-500">{error}</p>}
-
-      <AdminSheet open={isConfirmOpen} onClose={() => !isSending && setIsConfirmOpen(false)} labelledBy="cart-remind-title" darkMode={darkMode}>
-        <div className="px-5 pt-2 pb-5 space-y-4">
-          <h3 id="cart-remind-title" className="text-lg font-black text-slate-900 dark:text-white">
-            Remind {waiting} shopper{waiting === 1 ? "" : "s"} about their cart?
-          </h3>
-          <p className={`text-sm ${subtle}`}>Each gets one notification right away. It can&apos;t be taken back.</p>
-          {error && <p className="text-sm font-semibold text-red-500">{error}</p>}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setIsConfirmOpen(false)}
-              disabled={isSending}
-              className={`flex-1 py-3 rounded-xl text-sm font-bold border cursor-pointer ${
-                darkMode ? "border-zinc-800 text-zinc-300" : "border-slate-200 text-slate-600"
-              }`}
-            >
-              Not yet
-            </button>
-            <button
-              type="button"
-              onClick={send}
-              disabled={isSending}
-              className="flex-1 py-3 rounded-xl text-sm font-black text-white bg-[#FF5B00] hover:bg-[#E04800] disabled:opacity-60 cursor-pointer"
-            >
-              {isSending ? "Sending…" : "Send now"}
-            </button>
+    <div className="space-y-7">
+      <p className="px-4 text-[20px] font-bold">Cart reminders</p>
+      <Section footer="Counts shoppers with the app who left their cart for at least 30 minutes in the last week and haven't had a cart reminder in the last 20 hours.">
+        <div className="ios-row flex items-center gap-3.5 px-4 py-3">
+          <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${IOS.brand}1F`, color: IOS.brand }}>
+            <ShoppingCart className="w-[22px] h-[22px]" strokeWidth={2.5} />
+          </span>
+          <div className="min-w-0">
+            {waiting === null ? (
+              <p className="text-[17px] font-semibold">Checking carts…</p>
+            ) : (
+              <>
+                <p className="text-[22px] font-bold leading-tight">
+                  {waiting} shopper{waiting === 1 ? "" : "s"}
+                </p>
+                <p className="text-[14px] ios-secondary">{waiting === 0 ? "Nobody has a cart waiting right now" : "have items waiting in their cart"}</p>
+              </>
+            )}
           </div>
         </div>
-      </AdminSheet>
+      </Section>
+
+      <Section title="What they'll see">
+        <div className="ios-row px-4 py-3">
+          <div className="rounded-[14px] p-3 flex gap-3 ios-fill-bg">
+            <img src="/dashit-mark-white.png" alt="" className="w-9 h-9 rounded-lg bg-[#061838] p-1.5 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold">Your cart is waiting</p>
+              <p className="text-[13px] leading-snug ios-secondary">You left 3 items in your cart. Order now and get them delivered in minutes.</p>
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        footer={`${left} of ${perDay} left today. Sent only between 9 AM and 9 PM. Shoppers' phones also remind them by themselves 30 minutes after they leave.`}
+      >
+        <Row onClick={canSend ? () => setIsConfirmOpen(true) : undefined}>
+          <span className="flex-1 flex items-center justify-center gap-2 text-[16px] font-semibold" style={{ color: canSend ? IOS.brand : "var(--ios-tertiary)" }}>
+            <Send className="w-4 h-4" /> Send cart reminder
+          </span>
+        </Row>
+        {error && !isConfirmOpen && (
+          <div className="ios-row px-4 py-2.5 text-[14px]" style={{ color: IOS.red }}>
+            {error}
+          </div>
+        )}
+      </Section>
+
+      {history.some((h) => h.sent > 0) && (
+        <Section title="Sent recently">
+          {history
+            .filter((h) => h.sent > 0)
+            .map((h) => (
+              <Row key={h.at} label={`${h.sent} shopper${h.sent === 1 ? "" : "s"}`} value={`${ago(h.at)} ago`} />
+            ))}
+        </Section>
+      )}
+
+      <ConfirmSheet
+        open={isConfirmOpen}
+        title={`Remind ${waiting} shopper${waiting === 1 ? "" : "s"} about their cart?`}
+        message="Each gets one notification right away. It can't be taken back."
+        confirmLabel="Send now"
+        destructive={false}
+        cancelLabel="Not yet"
+        busy={isSending}
+        onCancel={() => setIsConfirmOpen(false)}
+        onConfirm={send}
+      >
+        {error && (
+          <p className="text-[13px] pt-1" style={{ color: IOS.red }}>
+            {error}
+          </p>
+        )}
+      </ConfirmSheet>
     </div>
   );
 }

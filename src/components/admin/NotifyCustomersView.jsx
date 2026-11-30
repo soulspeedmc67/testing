@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Megaphone, Send, CheckCircle2, AlertTriangle } from "lucide-react";
-import AdminSheet from "./AdminSheet";
+import { Send, CheckCircle2, AlertTriangle, Wallet } from "lucide-react";
+import { IOS, Section, Row, Field, ConfirmSheet } from "./ios";
 import CartReminderCard from "./CartReminderCard";
 import { getFirebaseAuth } from "../../lib/firebase";
 
@@ -80,152 +80,103 @@ export default function NotifyCustomersView({ darkMode = false, showToast }) {
     }
   };
 
-  const card = darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs";
-  const subtle = darkMode ? "text-zinc-400" : "text-slate-500";
-  const inputCls = `w-full px-3.5 py-3 rounded-xl text-sm border outline-none focus:border-[#FF5B00] transition-colors ${
-    darkMode
-      ? "bg-[#0D0E12] border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
-      : "bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400"
-  }`;
-
+  /* The iPhone's "Notify customers": title and message, a preview, Send, and
+     what went out recently. Cart reminders come first, as their own page does
+     on the iPhone. */
   return (
-    <div className="space-y-4 max-w-2xl">
+    <div className="space-y-7 max-w-2xl">
       <CartReminderCard darkMode={darkMode} showToast={showToast} />
 
-      <div className={`rounded-2xl p-5 border space-y-1 ${card}`}>
-        <div className="flex items-center space-x-2">
-          <Megaphone className="w-5 h-5 text-[#FF5B00]" />
-          <h2 className="font-black text-base text-slate-900 dark:text-white">Notify customers</h2>
-        </div>
-        <p className={`text-xs ${subtle}`}>
-          Sends one notification to every customer who has the DASHit app, on Android and iPhone. Good for offers, new
-          items or shop news. You can send {perDay} a day; {left} left today.
-        </p>
-      </div>
+      <p className="px-4 text-[20px] font-bold pt-2">Notify customers</p>
 
-      <div className={`rounded-2xl p-5 border space-y-4 ${card}`}>
-        {/* A starting point: fills the boxes, you read it and press Send yourself */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-[11px] font-bold uppercase tracking-wider ${subtle}`}>Start from</span>
-          <button
-            type="button"
-            onClick={() => {
-              setTitle("₹50 added to your wallet");
-              setText("Your DASHit wallet has ₹50. Order now and it comes off your bill.");
-            }}
-            className="text-xs font-bold px-3 py-1.5 rounded-full border border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            ₹50 wallet credit
-          </button>
+      <Section title="Title and message" footer={`${left} of ${perDay} left today`}>
+        <Row
+          icon={Wallet}
+          label="Start from: ₹50 wallet credit"
+          onClick={() => {
+            setTitle("₹50 added to your wallet");
+            setText("Your DASHit wallet has ₹50. Order now and it comes off your bill.");
+          }}
+        />
+        <div className="ios-row px-4 py-2.5">
+          <Field value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} placeholder="Fresh apples are in" aria-label="Title" className="font-semibold" />
         </div>
-        <label className="block space-y-1.5">
-          <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">Title</span>
-          <input
-            value={title}
-            maxLength={TITLE_MAX}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Fresh apples are in"
-            className={inputCls}
-          />
-          <span className={`block text-right text-[11px] ${subtle}`}>{title.length}/{TITLE_MAX}</span>
-        </label>
-        <label className="block space-y-1.5">
-          <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">Message</span>
-          <textarea
+        <div className="ios-row px-4 py-2.5">
+          <Field
+            multiline
+            rows={3}
             value={text}
             maxLength={TEXT_MAX}
-            rows={3}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Kashmiri apples at ₹120 a kilo today only. Delivered in minutes."
-            className={`${inputCls} resize-none`}
+            placeholder="Kashmiri apples at ₹120 a kilo today only."
+            aria-label="Message"
+            className="resize-none"
           />
-          <span className={`block text-right text-[11px] ${subtle}`}>{text.length}/{TEXT_MAX}</span>
-        </label>
+          <p className="text-right text-[11px] ios-secondary">
+            {title.length}/{TITLE_MAX} · {text.length}/{TEXT_MAX}
+          </p>
+        </div>
+      </Section>
 
-        {/* How it shows on a phone */}
-        <div className="space-y-1.5">
-          <span className={`text-[11px] font-bold uppercase tracking-wider ${subtle}`}>Preview</span>
-          <div className={`rounded-2xl p-3.5 flex gap-3 ${darkMode ? "bg-zinc-800/70" : "bg-slate-100"}`}>
+      <Section title="Preview">
+        <div className="ios-row px-4 py-3">
+          <div className="rounded-[14px] p-3 flex gap-3 ios-fill-bg">
             <img src="/dashit-mark-white.png" alt="" className="w-9 h-9 rounded-lg bg-[#061838] p-1.5 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-slate-900 dark:text-white truncate">{title.trim() || "Title"}</p>
-              <p className={`text-[13px] leading-snug ${darkMode ? "text-zinc-300" : "text-slate-600"}`}>
-                {text.trim() || "Your message"}
-              </p>
+              <p className="text-[13px] font-semibold truncate">{title.trim() || "Title"}</p>
+              <p className="text-[13px] leading-snug ios-secondary">{text.trim() || "Your message"}</p>
             </div>
           </div>
         </div>
+      </Section>
 
-        <button
-          type="button"
-          disabled={!canSend}
-          onClick={() => setIsConfirmOpen(true)}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-black text-white bg-[#FF5B00] hover:bg-[#E04800] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-        >
-          <Send className="w-4 h-4" />
-          Send to all customers
-        </button>
-        {left === 0 && (
-          <p className={`text-xs text-center ${subtle}`}>You've sent {perDay} today. You can send more tomorrow.</p>
-        )}
-      </div>
+      <Section footer={left === 0 ? `You've sent ${perDay} today. You can send more tomorrow.` : undefined}>
+        <Row onClick={canSend ? () => setIsConfirmOpen(true) : undefined}>
+          <span className="flex-1 flex items-center justify-center gap-2 text-[16px] font-semibold" style={{ color: canSend ? IOS.brand : "var(--ios-tertiary)" }}>
+            <Send className="w-4 h-4" /> Send to all customers
+          </span>
+        </Row>
+      </Section>
 
       {history.length > 0 && (
-        <div className={`rounded-2xl p-5 border space-y-3 ${card}`}>
-          <h3 className="text-sm font-black text-slate-900 dark:text-white">Sent recently</h3>
-          <ul className="space-y-3">
-            {history.map((b) => (
-              <li key={`${b.at}-${b.title}`} className="flex gap-3">
-                {b.sent ? (
-                  <CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-500 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-500 shrink-0" />
-                )}
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-slate-900 dark:text-white">{b.title}</p>
-                  <p className={`text-[13px] ${darkMode ? "text-zinc-300" : "text-slate-600"}`}>{b.text}</p>
-                  <p className={`text-[11px] mt-0.5 ${subtle}`}>
-                    {timeAgo(b.at)}
-                    {b.sent ? "" : " · didn't go out"}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Section title="Sent recently">
+          {history.map((b) => (
+            <div key={`${b.at}-${b.title}`} className="ios-row flex gap-3 px-4 py-2.5">
+              {b.sent ? (
+                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" style={{ color: IOS.green }} />
+              ) : (
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: IOS.orange }} />
+              )}
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold">{b.title}</p>
+                <p className="text-[13px] ios-secondary">{b.text}</p>
+                <p className="text-[12px] ios-secondary mt-0.5">
+                  {timeAgo(b.at)}
+                  {b.sent ? "" : " · didn't go out"}
+                </p>
+              </div>
+            </div>
+          ))}
+        </Section>
       )}
 
-      <AdminSheet open={isConfirmOpen} onClose={() => !isSending && setIsConfirmOpen(false)} labelledBy="notify-confirm-title" darkMode={darkMode}>
-        <div className="px-5 pt-2 pb-5 space-y-4">
-          <h3 id="notify-confirm-title" className="text-lg font-black text-slate-900 dark:text-white">
-            Send to every customer?
-          </h3>
-          <p className={`text-sm ${subtle}`}>
-            &ldquo;{title.trim()}&rdquo; goes to everyone with the DASHit app right away. It can&apos;t be taken back.
+      <ConfirmSheet
+        open={isConfirmOpen}
+        title="Send to every customer?"
+        message={`“${title.trim()}” goes to everyone with the DASHit app right away. It can't be taken back.`}
+        confirmLabel="Send now"
+        destructive={false}
+        cancelLabel="Not yet"
+        busy={isSending}
+        onCancel={() => setIsConfirmOpen(false)}
+        onConfirm={send}
+      >
+        {error && (
+          <p className="text-[13px] pt-1" style={{ color: IOS.red }}>
+            {error}
           </p>
-          {error && <p className="text-sm font-semibold text-red-500">{error}</p>}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setIsConfirmOpen(false)}
-              disabled={isSending}
-              className={`flex-1 py-3 rounded-xl text-sm font-bold border cursor-pointer ${
-                darkMode ? "border-zinc-800 text-zinc-300" : "border-slate-200 text-slate-600"
-              }`}
-            >
-              Not yet
-            </button>
-            <button
-              type="button"
-              onClick={send}
-              disabled={isSending}
-              className="flex-1 py-3 rounded-xl text-sm font-black text-white bg-[#FF5B00] hover:bg-[#E04800] disabled:opacity-60 cursor-pointer"
-            >
-              {isSending ? "Sending…" : "Send now"}
-            </button>
-          </div>
-        </div>
-      </AdminSheet>
+        )}
+      </ConfirmSheet>
     </div>
   );
 }

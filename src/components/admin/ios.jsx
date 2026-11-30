@@ -19,9 +19,9 @@ export const IOS = {
 const cx = (...c) => c.filter(Boolean).join(" ");
 
 /** A white rounded card on the grey page (`.background(secondarySystemGroupedBackground)`). */
-export function Card({ className = "", radius = 12, children, ...rest }) {
+export function Card({ className = "", radius = 12, style, children, ...rest }) {
   return (
-    <div className={cx("ios-card-bg", className)} style={{ borderRadius: radius }} {...rest}>
+    <div className={cx("ios-card-bg", className)} style={{ borderRadius: radius, ...style }} {...rest}>
       {children}
     </div>
   );
@@ -227,5 +227,51 @@ export function ConfirmSheet({ open, title, message, confirmLabel, cancelLabel =
         </button>
       </div>
     </div>
+  );
+}
+
+/** A modal form in the iPhone's sheet style: Cancel · title · Save across the top, grouped fields below. */
+export function FormSheet({ open, title, onCancel, onSave, saveLabel = "Save", canSave = true, busy, children, wide }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-black/40" onClick={() => !busy && onCancel()} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSave && !busy && onSave) onSave(e);
+        }}
+        className={cx(
+          "relative w-full rounded-t-[14px] sm:rounded-[14px] max-h-[92vh] flex flex-col overflow-hidden",
+          wide ? "sm:max-w-2xl" : "sm:max-w-lg"
+        )}
+        style={{ background: "var(--ios-page)", color: "var(--ios-label)" }}
+      >
+        <div className="shrink-0 relative h-[52px] flex items-center justify-between px-4 border-b ios-hairline" style={{ background: "var(--ios-card)" }}>
+          <button type="button" onClick={onCancel} disabled={busy} className="text-[17px] cursor-pointer" style={{ color: IOS.brand }}>
+            Cancel
+          </button>
+          <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold truncate max-w-[55%]">{title}</span>
+          {onSave ? (
+            <button type="submit" disabled={!canSave || busy} className="text-[17px] font-semibold cursor-pointer disabled:opacity-40" style={{ color: IOS.brand }}>
+              {busy ? "Saving…" : saveLabel}
+            </button>
+          ) : (
+            <span />
+          )}
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-[max(20px,env(safe-area-inset-bottom,0px))]">{children}</div>
+      </form>
+    </div>
+  );
+}
+
+/** A labelled text field row inside a Section. */
+export function FieldRow({ label, ...rest }) {
+  return (
+    <label className="ios-row flex items-center gap-3 px-4 min-h-[44px] py-2">
+      {label && <span className="text-[16px] w-28 shrink-0">{label}</span>}
+      <Field {...rest} />
+    </label>
   );
 }
