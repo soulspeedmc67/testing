@@ -29,7 +29,7 @@ export default function ComplaintsPage() {
   const list = "list-disc pl-5 space-y-2 text-xs sm:text-sm text-slate-600 dark:text-content-secondary";
 
   return (
-    <div className="min-h-screen bg-[#FFFDF9] text-slate-900 font-sans selection:bg-[#FF5B00] selection:text-white dark:bg-surface">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans selection:bg-[#FF5B00] selection:text-white dark:bg-surface">
       <SEO
         title="Complaints & Copyright — DASHIT Quick Commerce"
         description="How to raise a complaint with DASHIT, reach our grievance officer, or report a product photo or other material you own the rights to."

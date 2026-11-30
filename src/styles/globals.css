@@ -1011,3 +1011,33 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   box-shadow: 0 10px 44px rgb(15 23 42 / 0.12);
 }
 .dark .ios-tabbar { --edge-highlight: rgba(255, 255, 255, 0.09); box-shadow: 0 10px 44px rgb(0 0 0 / 0.55); }
+
+/* ---- Customer pages: the iPhone app's look ---------------------------------
+   Pages marked .ios-shop (orders, account, search, wishlist, help, sign-in,
+   offers, categories, cart...) sit on the app's grey page. Their own white,
+   bordered boxes take the app's card (Surfaces.swift dashitCard: raised fill,
+   a top-lit hairline, 14px continuous corners, no drop shadow); headings drop
+   the extra-heavy weight; inputs are the app's filled fields. Screen only:
+   print is untouched. Pieces already built from the app's parts (.ios-card)
+   are left as they are. */
+@media screen {
+  .ios-shop :is([class~="bg-white"], [class~="dark:bg-surface-raised"]):is(.border, .rounded-2xl, .rounded-3xl, .rounded-xl):not(.ios-card):not(button):not(a):not(input) {
+    background:
+      linear-gradient(var(--surface-raised), var(--surface-raised)) padding-box,
+      linear-gradient(to bottom, var(--edge-highlight, #E4E7EC), var(--line)) border-box !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+  }
+  .dark .ios-shop { --edge-highlight: rgba(255, 255, 255, 0.09); }
+  .ios-shop :is(.rounded-2xl, .rounded-3xl):not(button):not(a) { border-radius: 14px !important; }
+  .ios-shop :is(.border-slate-100, .border-slate-200, [class~="border-slate-200/60"], [class~="border-slate-200/70"], [class~="border-slate-200/80"]) { border-color: var(--line) !important; }
+  .ios-shop :is(.divide-slate-100, .divide-slate-200) > * + * { border-color: var(--line) !important; }
+  .ios-shop :is(.shadow-xs, .shadow-sm, .shadow-2xs, .shadow-md):not(button) { box-shadow: none !important; }
+  .ios-shop .font-black { font-weight: 700 !important; }
+  .ios-shop :is(h1, h2, h3).tracking-tight { letter-spacing: -0.01em !important; }
+  .ios-shop :is(input[type="text"], input[type="tel"], input[type="email"], input[type="search"], input:not([type]), textarea):not(.ios-keep) {
+    border-radius: 12px;
+  }
+  /* Orange buttons: the app's solid brand fill, no gradient or glow. */
+  .ios-shop [class*="bg-gradient-to-r"][class*="from-[#FF5B00]"] { background-image: none !important; background-color: #FF5B00 !important; }
+}

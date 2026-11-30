@@ -106,7 +106,7 @@ export default function TobaccoPage() {
   const qtyOf = (p) => cart.find((i) => String(i.id || i.barcode) === String(p.id || p.barcode))?.qty || 0;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 font-sans pb-dock dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans pb-dock dark:bg-surface dark:text-content">
       <SEO
         title="Tobacco"
         description="Age-restricted section. Available only to customers aged 18 and above."

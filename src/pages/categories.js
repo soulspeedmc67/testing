@@ -27,23 +27,24 @@ export default function CategoriesPage() {
   const openGroup = openId === undefined ? groups[0]?.id : openId;
 
   return (
-    <div className="min-h-screen bg-surface pb-dock">
+    <div className="ios-shop min-h-screen bg-surface pb-dock">
       <SEO
         title="All categories"
         description="Every aisle at DASHIT, Anantnag: dairy, bakery, snacks, drinks, staples, personal care, cleaning and more."
         canonical="/categories/"
       />
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-slate-200/70 pt-[env(safe-area-inset-top,0px)] dark:bg-surface/95 dark:border-line">
-        <div className="max-w-3xl md:max-w-none mx-auto px-4 md:px-6 lg:px-8 h-14 flex items-center gap-3">
+      {/* A tab's large title, as on the iPhone; the back button only where there's no tab bar. */}
+      <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-xl border-b border-line pt-[env(safe-area-inset-top,0px)]">
+        <div className="max-w-3xl md:max-w-none mx-auto px-4 md:px-6 lg:px-8 pt-2 pb-2.5 flex items-center gap-3">
           <button
             type="button"
             onClick={() => goBack(router, "/shop")}
             aria-label="Back"
-            className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-[#061838] hover:bg-slate-100 dark:text-content dark:hover:bg-surface-raised"
+            className="hidden md:flex w-9 h-9 -ml-1 rounded-full items-center justify-center text-content-secondary bg-surface-muted"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-[17px] font-bold tracking-tight text-[#061838] dark:text-content">Categories</h1>
+          <h1 className="text-[24px] leading-tight text-content" style={{ fontWeight: 900 }}>Categories</h1>
         </div>
       </header>
 

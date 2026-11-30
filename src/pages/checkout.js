@@ -649,7 +649,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface text-content pb-28 lg:pb-12">
+    <div className="ios-shop min-h-screen bg-surface text-content pb-28 lg:pb-12">
       <SEO title="Your cart" noindex={true} />
 
       {/* The app's cart bar: Remove all · Your Cart · Close */}

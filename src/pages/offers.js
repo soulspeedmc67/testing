@@ -115,7 +115,7 @@ export default function OffersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFDF5] pb-dock dark:bg-surface">
+    <div className="ios-shop min-h-screen bg-surface pb-dock">
       <SEO
         title="Offers — Coupons and Discounts"
         description="DASHIT offer codes and everything on discount today, delivered across Anantnag."

@@ -36,7 +36,7 @@ export default function LoginPage() {
   }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="min-h-screen bg-[#FCFBF8] dark:bg-surface flex flex-col">
+    <div className="ios-shop min-h-screen bg-surface flex flex-col">
       <SEO title="Sign in" noindex={true} />
       <div className="max-w-md w-full mx-auto px-5 pt-16 pb-10 grow">
         <Link href="/" className="inline-flex items-center gap-2.5">

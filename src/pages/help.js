@@ -86,7 +86,7 @@ export default function HelpPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 font-sans dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans dark:bg-surface dark:text-content">
       <SEO
         title="Help & Support — DASHIT"
         description="Call, WhatsApp or email DASHIT support in Anantnag, and answers to common questions about delivery, orders and your account."

@@ -60,7 +60,7 @@ export default function DeleteAccountPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans dark:bg-surface dark:text-content">
       <SEO
         title="Delete Your Account — DASHIT"
         description="Request permanent deletion of your DASHIT account and personal data in accordance with Google Play and Apple App Store compliance policies."

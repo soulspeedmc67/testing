@@ -43,7 +43,7 @@ export default function AddAddressPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col justify-between dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans flex flex-col justify-between dark:bg-surface dark:text-content">
       <SEO title="Add Delivery Address" noindex={true} />
 
       {/* Top Header */}

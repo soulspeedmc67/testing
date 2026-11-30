@@ -53,7 +53,7 @@ export default function WishlistPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 font-sans pb-dock dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans pb-dock dark:bg-surface dark:text-content">
       <SEO title="My Wishlist" noindex={true} />
       {/* Top Header */}
       <header className="bg-white px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3 flex items-center justify-between sticky top-0 z-30 border-b border-slate-100 shadow-xs dark:bg-surface dark:border-line-soft">

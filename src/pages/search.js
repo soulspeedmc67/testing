@@ -6,6 +6,7 @@ import { Search, ArrowLeft, X, Mic, History, LayoutGrid } from "lucide-react";
 import SEO from "../components/SEO";
 import confetti from "canvas-confetti";
 import ProductCardStepper from "../components/ProductCardStepper";
+import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 import QuickProductSheet from "../components/QuickProductSheet";
 import VoiceSearchModal from "../components/VoiceSearchModal";
@@ -190,7 +191,7 @@ export default function SearchPage() {
   const cartTotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-32 dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans pb-32 dark:bg-surface dark:text-content">
       <SEO
         title="Search Groceries"
         description="Search groceries, Kashmiri bakery, dairy, beverages, and daily essentials on DASHIT Anantnag."
@@ -199,21 +200,22 @@ export default function SearchPage() {
       />
       {/* Search Header Bar with Smooth Entry Animation & Safe Area */}
       <header
-        className="sticky top-0 z-40 bg-[#061838] px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3.5 shadow-md dark:bg-surface-raised dark:border-b dark:border-line/80"
+        className="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl border-b border-line px-4 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-3"
       >
         <div className="max-w-md md:max-w-none mx-auto md:px-2 lg:px-4 flex items-center space-x-3">
           <motion.button
             whileTap={{ scale: 0.88 }}
             type="button"
             onClick={() => goBack(router, "/shop")}
-            className="p-1.5 rounded-full text-slate-300 hover:text-white transition-colors cursor-pointer dark:text-content-secondary dark:hover:text-white"
+            aria-label="Back"
+            className="p-1.5 -ml-1.5 rounded-full text-accent cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5 stroke-[2.5]" />
           </motion.button>
 
           <div
-            className={`relative grow flex items-center bg-white rounded-full px-4 py-2 shadow-inner transition-all dark:bg-surface-muted dark:border dark:border-line-strong ${
-              isInputFocused ? "ring-2 ring-[#FF5B00]" : ""
+            className={`ios-card relative grow flex items-center rounded-[14px] px-3.5 h-11 transition-shadow ${
+              isInputFocused ? "ring-2 ring-[#FF5B00]/60" : ""
             }`}
           >
             <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0 dark:text-content-secondary" />
@@ -224,7 +226,7 @@ export default function SearchPage() {
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setIsInputFocused(true)}
               onBlur={() => setIsInputFocused(false)}
-              className="w-full bg-transparent text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none dark:text-content dark:placeholder-content-faint"
+              className="ios-keep w-full bg-transparent text-[16px] text-content placeholder:text-content-faint focus:outline-none"
               autoFocus
             />
             {query && (
@@ -242,7 +244,8 @@ export default function SearchPage() {
             whileTap={{ scale: 0.88 }}
             type="button"
             onClick={() => setIsVoiceModalOpen(true)}
-            className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer dark:bg-surface-muted dark:text-content-secondary dark:hover:text-white"
+            aria-label="Search by voice"
+            className="w-11 h-11 rounded-full bg-surface-raised border border-line flex items-center justify-center text-accent cursor-pointer"
           >
             <Mic className="w-5 h-5" />
           </motion.button>
@@ -401,45 +404,15 @@ export default function SearchPage() {
               {gridProducts.map((p) => {
                 const inCart = cart.find((i) => i.id === p.id);
                 return (
-                  <div key={p.id} className="bg-white border border-slate-200/90 rounded-3xl p-3 flex flex-col justify-between shadow-sm space-y-2 dark:bg-surface-raised dark:border-line/90">
-                    <button
-                      onClick={() => setSelectedQuickProduct(p)}
-                      className="bg-slate-50 rounded-2xl p-2 h-28 flex items-center justify-center cursor-pointer w-full relative overflow-hidden dark:bg-surface-raised"
-                    >
-                      <div className="w-20 h-20 relative flex items-center justify-center">
-                        <ProductImage
-                          src={p.img}
-                          name={p.name}
-                          fill
-                          letterClassName="text-xl"
-                          imgClassName="transform hover:scale-105 transition-transform"
-                        />
-                      </div>
-                    </button>
-
-                    <div>
-                      <span className="text-[9px] font-bold text-slate-400 dark:text-content-faint">{p.unit}</span>
-                      <button
-                        onClick={() => setSelectedQuickProduct(p)}
-                        className="text-left w-full cursor-pointer"
-                      >
-                        <h4 className="font-bold text-xs text-slate-900 leading-snug line-clamp-2 hover:text-[#FF5B00] dark:text-content">{p.name}</h4>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-line-soft">
-                      <span className="text-xs font-black text-slate-900 font-mono dark:text-content">₹{p.price}</span>
-
-                      <div className="w-16">
-                        <ProductCardStepper
-                          product={p}
-                          qty={inCart ? inCart.qty : 0}
-                          onAdd={addToCart}
-                          onUpdateQty={updateQty}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  /* The same card as the home grid, as the iPhone app's search uses ProductCardView. */
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    qty={inCart ? inCart.qty : 0}
+                    onAdd={addToCart}
+                    onUpdateQty={updateQty}
+                    onQuickView={() => setSelectedQuickProduct(p)}
+                  />
                 );
               })}
             </div>

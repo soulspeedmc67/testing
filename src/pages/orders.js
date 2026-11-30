@@ -475,7 +475,7 @@ export default function OrdersPage() {
   const stageProgress = isDelivered ? 1.0 : isOutForDelivery ? 0.75 : isPacking ? 0.45 : 0.18;
 
   return (
-    <div className={`min-h-screen font-sans ${showsMap || (viewMode === "tracking" && displayedOrder) ? "bg-[#060709] text-white" : "bg-slate-50 text-slate-900 pb-dock dark:bg-surface dark:text-content"}`}>
+    <div className={`min-h-screen font-sans ${showsMap || (viewMode === "tracking" && displayedOrder) ? "bg-[#060709] text-white" : "ios-shop bg-surface text-slate-900 pb-dock dark:text-content"}`}>
       <SEO title={viewMode === "tracking" && displayedOrder ? "Live Tracking" : "Order History"} noindex={true} />
 
       {/* =====================================================================
@@ -818,8 +818,11 @@ export default function OrdersPage() {
             ===================================================================== */
         <div className="min-h-screen">
           {/* Top Header */}
-          <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3 shadow-xs dark:bg-surface/95 dark:border-line/80">
-            <div className="max-w-md mx-auto flex items-center justify-between">
+          {/* A tab's large title, as on the iPhone ("Order again", no back
+              button: the tab bar is the way out). Wider screens, which have
+              no tab bar, keep the back button. */}
+          <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl px-4 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-2">
+            <div className="max-w-md mx-auto flex items-end justify-between">
               <div className="flex items-center space-x-3">
                 <button
                   type="button"
@@ -830,15 +833,12 @@ export default function OrdersPage() {
                       router.push("/shop");
                     }
                   }}
-                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors active:scale-95 dark:bg-surface-muted dark:hover:bg-surface-muted dark:text-content"
+                  aria-label="Back"
+                  className="hidden md:flex p-2 rounded-full bg-surface-muted text-content-secondary"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div>
-                  <h1 className="font-black text-xl text-slate-900 tracking-tight dark:text-content">
-                    Order again
-                  </h1>
-                </div>
+                <h1 className="text-[34px] font-bold leading-tight tracking-[0.01em] text-content">Order again</h1>
               </div>
 
               {activeOrder && (

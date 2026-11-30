@@ -87,7 +87,7 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 font-sans pb-32 relative dark:bg-surface dark:text-content">
+    <div className="ios-shop min-h-screen bg-surface text-slate-900 font-sans pb-32 relative dark:bg-surface dark:text-content">
       <SEO title="My Account" noindex={true} />
       {/*
         iOS edge-swipe back. Scoped to a 24px strip at the left edge instead of
