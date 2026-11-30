@@ -1991,10 +1991,6 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
 
       {showTab("drivers") && <RidersMapPanel orders={orders} darkMode={darkMode} />}
 
-      {showTab("drivers") && <LiveDeliveriesPanel orders={orders} darkMode={darkMode} />}
-
-      {showTab("drivers") && <RiderDistanceView orders={orders} storeConfig={storeConfig} darkMode={darkMode} />}
-
       {showTab("drivers") && (
         <DriversView
           orders={orders}
@@ -2002,6 +1998,12 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
           onNavigateTab={setActiveTab}
         />
       )}
+
+      {/* The iPhone keeps these a tap away; here they follow the rider list. */}
+      {showTab("drivers") && <LiveDeliveriesPanel orders={orders} darkMode={darkMode} />}
+
+      {showTab("drivers") && <RiderDistanceView orders={orders} storeConfig={storeConfig} darkMode={darkMode} />}
+
 
       {showTab("notify") && <NotifyCustomersView darkMode={darkMode} showToast={showToast} />}
 

@@ -37,6 +37,7 @@ import { deliveryFeeParts } from "../../lib/nightCharge";
 
 const PLACED_FROM = { web: "the website", ios: "the iPhone app", android: "the Android app" };
 import OrderLocationCard from "./OrderLocationCard";
+import { IOS } from "./ios";
 
 export default function OrderDetailDrawer({
   order,
@@ -181,6 +182,7 @@ export default function OrderDetailDrawer({
 
   /* Every hook above this line. A hook below it ran only while the drawer
      was open, so opening an order crashed the drawer (React error #310). */
+  const riderSectionRef = React.useRef(null);
   if (!isOpen || !order) return null;
 
   // Checklist counts
@@ -268,102 +270,129 @@ export default function OrderDetailDrawer({
 
   const nextStage = getNextStageInfo();
 
+  const stageLabel = isPlaced ? "Placed" : isPacking ? "Packing" : isOut ? "Out for delivery" : isDelivered ? "Delivered" : "Cancelled";
+  const isFinished = isDelivered || isCancelled;
+  const isAwaitingPickup = isPacking && !!assignedDriverId;
+  const fromLabel = PLACED_FROM[order.platform];
+  const shortId = String(orderId).slice(-6).toUpperCase();
+  const openRiderPicker = () => {
+    setIsChangingDriver(true);
+    setTimeout(() => riderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+  const graceLocked = isGracePeriod;
+
+  // The bill, as the customer saw it.
+  const fee = deliveryFeeParts(order);
+  const sub = Number(order?.subtotal) || items.reduce((t, it) => t + (Number(it.price) || 0) * (Number(it.qty || it.quantity) || 1), 0);
+  const off = Number(order?.discount ?? order?.couponDiscount) || 0;
+  const wallet = Math.max(0, Number(order?.walletUsed) || 0);
+  const handling = Number(order?.handlingFee ?? Math.max(0, Number(totalAmount) + wallet - sub - (Number(order?.deliveryFee) || 0) + off)) || 0;
+  const billRows = [
+    ["Items (" + items.reduce((t, it) => t + (Number(it.qty || it.quantity) || 1), 0) + ")", "₹" + sub],
+    ...(fee.night > 0 && fee.base === 0
+      ? [["Delivery (by distance)", "₹" + fee.night]]
+      : [["Delivery", fee.base > 0 ? "₹" + fee.base : "Free"], ...(fee.night > 0 ? [["Distance charge", "₹" + fee.night]] : [])]),
+    ...(fee.extra > 0 ? [[fee.extraLabel, "₹" + fee.extra]] : []),
+    ...(handling > 0 ? [["Handling", "₹" + handling]] : []),
+    ...(off > 0 ? [["Discount" + (order.couponCode ? " (" + order.couponCode + ")" : ""), "−₹" + off]] : []),
+    ...(wallet > 0 ? [["Customer wallet", "−₹" + wallet]] : []),
+  ];
+
+  const primary = (label, onClick, tint = IOS.orange, disabled = false) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="w-full py-[15px] rounded-[14px] text-white text-[16px] font-bold cursor-pointer active:opacity-80 disabled:opacity-50"
+      style={{ backgroundColor: tint }}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <>
-      <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs transition-opacity">
+      <div className="ios-admin-sheet fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
         <div
-          className={"w-full max-w-xl h-full flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-right duration-200 transition-colors " + (
-            darkMode ? "bg-[#12141A] text-zinc-100 border-l border-zinc-800" : "bg-white text-slate-900"
-          )}
+          className="ios-page-bg w-full sm:max-w-xl h-full flex flex-col shadow-2xl overflow-hidden"
+          style={{ background: "var(--ios-page)", color: "var(--ios-label)" }}
+          onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
-          <div
-            className={"px-6 py-4 border-b flex items-center justify-between shrink-0 " + (
-              darkMode ? "bg-[#161822] border-zinc-800" : "bg-slate-50 border-slate-200"
-            )}
-          >
-            <div className="space-y-1">
-              <div className="flex items-center space-x-2.5">
-                <span className="font-mono font-black text-lg text-slate-900 dark:text-white">
-                  Order #{orderId}
-                </span>
-                {PLACED_FROM[order.platform] && (
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-white text-slate-700 border-slate-300 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700">
-                    From {PLACED_FROM[order.platform]}
-                  </span>
-                )}
-                <span
-                  className={"text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full border " + (
-                    isPlaced
-                      ? "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                      : isPacking
-                      ? "bg-blue-50 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
-                      : isOut
-                      ? "bg-purple-50 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
-                      : isDelivered
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
-                      : "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
-                  )}
-                >
-                  {isPacking ? "Packing" : status}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Created {new Date(createdTimestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-1.5">
-              <button
-                type="button"
-                onClick={() => setShowGstInvoice(true)}
-                title="Print Official GST Tax Invoice"
-                className={"p-2 rounded-xl border transition-all cursor-pointer " + (
-                  darkMode
-                    ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700"
-                    : "bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-xs"
-                )}
-              >
-                <Receipt className="w-4 h-4 text-[#FF5B00]" />
+          {/* Navigation bar */}
+          <div className="shrink-0 relative h-[52px] flex items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)] border-b ios-hairline" style={{ background: "var(--ios-card)" }}>
+            <button type="button" onClick={onClose} className="text-[17px] cursor-pointer" style={{ color: IOS.brand }}>
+              Close
+            </button>
+            <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold">Order #{shortId}</span>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => setShowGstInvoice(true)} title="GST tax invoice" aria-label="GST tax invoice" className="p-2 cursor-pointer" style={{ color: IOS.brand }}>
+                <Receipt className="w-5 h-5" />
               </button>
-              <button
-                type="button"
-                onClick={() => setShowPrintSlip(true)}
-                title="Print Bag Slip / Invoice"
-                className={"p-2 rounded-xl border transition-all cursor-pointer " + (
-                  darkMode
-                    ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700"
-                    : "bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-xs"
-                )}
-              >
-                <Printer className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-zinc-800 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
+              <button type="button" onClick={() => setShowPrintSlip(true)} title="Print bag slip" aria-label="Print bag slip" className="p-2 cursor-pointer" style={{ color: IOS.brand }}>
+                <Printer className="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0 admin-scroll">
-            {/* 1. SLA Bar */}
-            <div
-              className={"p-3.5 rounded-2xl border flex items-center justify-between font-bold text-xs " + slaStatus.color}
-            >
-              <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 shrink-0 stroke-[2.5]" />
-                <span>{slaStatus.label}</span>
+          <div className="flex-1 overflow-y-auto min-h-0 admin-scroll p-4 space-y-[18px]">
+            {/* Packing progress */}
+            <div className="space-y-2">
+              <div className="flex items-baseline">
+                <p className="text-[20px] font-bold flex-1" style={{ color: allItemsPacked ? IOS.green : undefined }}>
+                  {allItemsPacked ? "Everything is packed" : `${packedItemsCount} of ${totalItemsCount} packed`}
+                </p>
+                <span className="text-[13px] font-semibold" style={{ color: IOS.orange }}>
+                  {stageLabel}
+                </span>
               </div>
-              <span className="text-[10.5px] uppercase font-black tracking-wider opacity-80">
-                Goal: Deliver in 10 min
-              </span>
+              <div className="h-1.5 rounded-full ios-fill-bg overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${totalItemsCount ? (packedItemsCount / totalItemsCount) * 100 : 0}%`,
+                    backgroundColor: allItemsPacked ? IOS.green : IOS.orange,
+                  }}
+                />
+              </div>
+              {isOnlinePaid ? (
+                <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: IOS.green }}>
+                  <ShieldCheck className="w-4 h-4" /> Paid online: collect nothing
+                </p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: IOS.orange }}>
+                  <IndianRupee className="w-4 h-4" /> Cash on delivery: collect ₹{Math.round(Number(totalAmount) || 0)}
+                </p>
+              )}
+              {fromLabel && <p className="text-[14px] font-semibold ios-secondary">Ordered from {fromLabel}</p>}
+              {!isFinished && (
+                <p className="text-[13px] ios-secondary">
+                  Tap an item when it&apos;s in the bag. {elapsedMinutes} min since the order came in.
+                </p>
+              )}
+              {isDelivered && <p className="text-[13px] ios-secondary">{slaStatus.label}.</p>}
             </div>
 
-            {/* The drop on a map, before the shop commits to packing it */}
+            {/* The customer can still change the order for a few seconds. */}
+            {graceLocked && (
+              <div className="rounded-[14px] p-3.5 flex items-start gap-2.5" style={{ backgroundColor: `${IOS.orange}1F` }}>
+                <Clock className="w-4 h-4 mt-0.5 shrink-0" style={{ color: IOS.orange }} />
+                <p className="text-[13px] leading-snug">
+                  <span className="font-semibold">The customer can still change this order for {liveGraceSeconds}s.</span>{" "}
+                  <span className="ios-secondary">Packing opens when the time is up.</span>
+                </p>
+              </div>
+            )}
+
+            {isCancelled && (
+              <div className="rounded-[10px] p-2.5" style={{ backgroundColor: `${IOS.red}14` }}>
+                <p className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: IOS.red }}>
+                  <XCircle className="w-4 h-4" /> Order Cancelled / Rejected
+                </p>
+                {order?.rejectionReason && <p className="text-[12px] font-medium ios-secondary mt-1">Reason: {order.rejectionReason}</p>}
+              </div>
+            )}
+
+            {/* The drop on a map */}
             <OrderLocationCard
               order={order}
               storeConfig={storeConfig}
@@ -374,665 +403,326 @@ export default function OrderDetailDrawer({
               showRider={!!followedRiderId}
             />
 
-            {/* 2. Order Progress Steps */}
-            <div
-              className={"p-4 rounded-2xl border space-y-3 " + (
-                darkMode ? "bg-[#161822] border-zinc-800" : "bg-slate-50 border-slate-200"
-              )}
-            >
-              {/* 30-Second Grace Period Notice */}
-              {isGracePeriod && (
-                <div className="bg-amber-500/10 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-3.5 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-spin" style={{ animationDuration: "3s" }} />
-                      <span className="font-black text-amber-900 dark:text-amber-200">
-                        Customer Modifying Window Active
-                      </span>
-                    </div>
-                    <span className="font-mono font-black text-xs text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-800">
-                      {liveGraceSeconds}s left
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-amber-800 dark:text-amber-300/80 leading-snug">
-                    Customer has 30 seconds to add/remove items or cancel before packing. Stage progression buttons unlock automatically when this timer expires.
-                  </p>
+            {/* Checklist, one distributor's shelf at a time */}
+            {itemGroups.map((group) => (
+              <div key={group.distributor}>
+                <p className="px-1 pb-2 text-[13px] font-bold" style={{ color: IOS.orange }}>
+                  From {group.distributor}
+                </p>
+                <div className="ios-card-bg rounded-[14px] overflow-hidden">
+                  {group.entries.map(({ item, index: idx }, n) => {
+                    const isChecked = !!checkedItems[idx];
+                    const qty = item.qty || item.quantity || 1;
+                    const price = Number(item.price) || 0;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => toggleCheckItem(idx)}
+                        aria-pressed={isChecked}
+                        className="w-full flex items-center gap-3.5 px-3.5 py-3 text-left cursor-pointer relative"
+                      >
+                        {n > 0 && <span className="absolute top-0 right-0 left-16 border-t ios-hairline" />}
+                        <span className="w-[34px] flex justify-center shrink-0">
+                          {isChecked ? (
+                            <CheckCircle2 className="w-7 h-7" style={{ color: "#fff" }} fill={IOS.green} strokeWidth={2} />
+                          ) : (
+                            <span className="w-[26px] h-[26px] rounded-full border-2" style={{ borderColor: "var(--ios-tertiary)" }} />
+                          )}
+                        </span>
+                        <span className="w-10 h-10 rounded-lg bg-white overflow-hidden shrink-0" style={{ opacity: isChecked ? 0.5 : 1 }}>
+                          {item.img && <img src={item.img} alt="" className="w-full h-full object-contain" loading="lazy" />}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className={`block text-[16px] font-semibold break-words ${isChecked ? "line-through ios-secondary" : ""}`}>{item.name}</span>
+                          <span className="block text-[13px] ios-secondary">
+                            {[item.unit, `₹${price} each`].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                        <span className="text-right shrink-0">
+                          <span className={`block text-[18px] font-extrabold ${isChecked ? "ios-secondary" : ""}`}>×{qty}</span>
+                          <span className="block text-[13px] font-semibold ios-secondary tabular-nums">₹{price * qty}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-
-              {/* Order Cancelled / Rejected Notice */}
-              {isCancelled && (
-                <div className="bg-rose-500/10 border border-rose-300 dark:border-rose-800/60 rounded-2xl p-3.5 space-y-1.5 text-xs">
-                  <div className="flex items-center space-x-2 text-rose-700 dark:text-rose-400">
-                    <XCircle className="w-4 h-4 shrink-0" />
-                    <span className="font-black text-rose-900 dark:text-rose-200">
-                      Order Rejected / Cancelled
-                    </span>
-                  </div>
-                  {order?.rejectionReason && (
-                    <p className="text-[12px] font-semibold text-rose-800 dark:text-rose-300">
-                      <span className="font-bold text-rose-950 dark:text-rose-200">Reason:</span> {order.rejectionReason}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                Order Progress
-              </span>
-
-              <div className="grid grid-cols-4 gap-1.5 text-center">
-                {[
-                  { key: ORDER_STATUS.PLACED, label: "Placed", icon: Clock },
-                  { key: ORDER_STATUS.PACKED, label: "Packing", icon: Package },
-                  { key: ORDER_STATUS.OUT_FOR_DELIVERY, label: "Dispatch", icon: Truck },
-                  { key: ORDER_STATUS.DELIVERED, label: "Delivered", icon: CheckCircle2 },
-                ].map((step, idx) => {
-                  const stepOrder = [
-                    ORDER_STATUS.PLACED,
-                    ORDER_STATUS.PACKED,
-                    ORDER_STATUS.OUT_FOR_DELIVERY,
-                    ORDER_STATUS.DELIVERED,
-                  ];
-                  const currentIdx = stepOrder.indexOf(status === "Packing" ? ORDER_STATUS.PACKED : status);
-                  const isCompleted = currentIdx >= idx && !isCancelled;
-                  const isCurrent = currentIdx === idx && !isCancelled;
-                  const StepIcon = step.icon;
-
-                  return (
-                    <button
-                      key={step.key}
-                      type="button"
-                      onClick={() => {
-                        if (isGracePeriod && step.key !== ORDER_STATUS.CANCELLED) {
-                          alert(`Order #${orderId} is in customer 30-second modifying window (${liveGraceSeconds}s remaining). Packing will unlock automatically once this window closes.`);
-                          return;
-                        }
-                        onUpdateStatus(orderId, step.key, order);
-                      }}
-                      className={"p-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer flex flex-col items-center justify-center space-y-1 " + (
-                        isCurrent
-                          ? "bg-[#FF5B00] text-white border-[#FF5B00] shadow-sm ring-2 ring-[#FF5B00]/20"
-                          : isCompleted
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                          : isGracePeriod && step.key !== ORDER_STATUS.CANCELLED
-                          ? "bg-slate-100/60 dark:bg-white/5 border-slate-200/50 text-slate-400 opacity-60 cursor-not-allowed"
-                          : darkMode
-                          ? "bg-[#1A1D26] border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
-                      )}
-                    >
-                      <StepIcon className="w-3.5 h-3.5" />
-                      <span className="text-[10px] leading-tight">{step.label}</span>
-                    </button>
-                  );
-                })}
               </div>
+            ))}
+            {!isFinished && !allItemsPacked && totalItemsCount > 1 && (
+              <button type="button" onClick={markAllChecked} className="w-full text-[15px] font-semibold py-1 cursor-pointer" style={{ color: IOS.brand }}>
+                Tick all {totalItemsCount} items
+              </button>
+            )}
 
-              {/* Primary Next Action */}
-              {isGracePeriod ? (
-                <button
-                  type="button"
-                  disabled
-                  className="w-full py-3.5 px-4 rounded-xl font-bold text-xs bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-800 cursor-not-allowed flex items-center justify-center space-x-2"
-                >
-                  <Clock className="w-4 h-4 text-amber-600 animate-spin" style={{ animationDuration: "3s" }} />
-                  <span>Locked: Customer Modifying Window ({liveGraceSeconds}s)</span>
-                </button>
-              ) : (
-                nextStage && !isCancelled && (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStatus(orderId, nextStage.targetStatus, order)}
-                    className={"w-full py-3.5 px-4 rounded-xl font-black text-xs shadow-md transition-all cursor-pointer active:scale-98 flex items-center justify-center space-x-2 " + nextStage.color}
-                  >
-                    <nextStage.Icon className="w-4 h-4" />
-                    <span>{nextStage.title}</span>
-                    <ArrowRight className="w-4 h-4 stroke-[3]" />
-                  </button>
-                )
-              )}
+            {/* The bill */}
+            <div className="ios-card-bg rounded-[14px] p-4">
+              <p className="text-[15px] font-bold mb-2">Bill</p>
+              <dl className="space-y-1.5 text-[14px]">
+                {billRows.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3">
+                    <dt className="ios-secondary">{k}</dt>
+                    <dd className="tabular-nums">{v}</dd>
+                  </div>
+                ))}
+                <div className="flex justify-between pt-2 mt-1 border-t ios-hairline font-bold">
+                  <dt>Customer pays</dt>
+                  <dd className="tabular-nums">₹{totalAmount}</dd>
+                </div>
+              </dl>
+              {order.razorpayPaymentId && <p className="mt-2 text-[12px] ios-secondary font-mono break-all select-all">Payment ref: {order.razorpayPaymentId}</p>}
             </div>
 
-            {/* 3. Delivery Partner / Driver Assignment */}
-            <div
-              className={"p-4 rounded-2xl border space-y-3 " + (
-                darkMode ? "bg-[#161822] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-              )}
-            >
-              <div className="flex items-center justify-between border-b pb-2.5 border-slate-200/50">
-                <div className="flex items-center space-x-2">
-                  <Truck className="w-4 h-4 text-[#FF5B00]" />
-                  <span className="font-black text-xs uppercase tracking-wider text-slate-800 dark:text-zinc-100">
-                    Delivery Partner / Driver
-                  </span>
-                </div>
-                {assignedDriverName ? (
-                  <span className="text-[10.5px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Assigned</span>
-                  </span>
-                ) : (
-                  <span className="text-[10.5px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                    Not Assigned
-                  </span>
-                )}
-              </div>
-
-              {assignedDriverName && !isChangingDriver ? (
-                /* Assigned Driver Card */
-                <div className="space-y-2.5">
-                  <div
-                    className={"p-3 rounded-xl border flex items-center justify-between " + (
-                      darkMode ? "bg-[#1A1D26] border-zinc-700" : "bg-slate-50 border-slate-200"
+            {/* Rider */}
+            <div ref={riderSectionRef}>
+              <p className="px-4 pb-1.5 text-[13px] uppercase ios-secondary">Rider</p>
+              <div className="ios-card-bg rounded-[14px] overflow-hidden">
+                {assignedDriverName && !isChangingDriver ? (
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    {matchedDriver?.photo ? (
+                      <img src={matchedDriver.photo} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
+                    ) : (
+                      <span className="w-9 h-9 rounded-full flex items-center justify-center font-bold shrink-0" style={{ backgroundColor: `${IOS.purple}1F`, color: IOS.purple }}>
+                        {assignedDriverName.charAt(0).toUpperCase()}
+                      </span>
                     )}
-                  >
-                    <div className="flex items-center space-x-3">
-                      {matchedDriver?.photo ? (
-                        <img
-                          src={matchedDriver.photo}
-                          alt={assignedDriverName}
-                          className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#FF5B00]/30"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#FF5B00]/15 text-[#FF5B00] flex items-center justify-center font-black text-xs shrink-0">
-                          {assignedDriverName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <div>
-                        <span className="font-black text-xs text-slate-900 dark:text-white block">
-                          {assignedDriverName}
-                        </span>
-                        {assignedDriverPhone ? (
-                          <span className="text-[10.5px] text-slate-400 font-mono">
-                            +91 {assignedDriverPhone}
-                          </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[16px] font-semibold truncate">{assignedDriverName}</p>
+                      <p className="text-[13px] ios-secondary">
+                        {isAwaitingPickup ? "Coming to collect it" : isOut ? "On the way" : assignedDriverPhone ? `+91 ${assignedDriverPhone}` : `Rider ${assignedDriverId.slice(-6)}`}
+                      </p>
+                    </div>
+                    {assignedDriverPhone && (
+                      <>
+                        <a href={"tel:" + assignedDriverPhone} aria-label="Call rider" className="w-8 h-8 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: IOS.green }}>
+                          <PhoneCall className="w-3.5 h-3.5" />
+                        </a>
+                        <a href={"https://wa.me/91" + assignedDriverPhone} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp rider" className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: `${IOS.green}1F`, color: IOS.green }}>
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </a>
+                      </>
+                    )}
+                  </div>
+                ) : activeDrivers.length === 0 ? (
+                  <p className="px-4 py-3 text-[15px] ios-secondary">No riders can deliver yet. Add or approve one in the Riders tab.</p>
+                ) : (
+                  activeDrivers.map((drv, n) => {
+                    const activeCount = driverLoads[drv.id] || 0;
+                    const isCurrentAssigned = drv.id === assignedDriverId;
+                    return (
+                      <button
+                        key={drv.id}
+                        type="button"
+                        onClick={() => handleAssignDriver(drv)}
+                        disabled={isAssigning || isCurrentAssigned}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer disabled:opacity-40 relative"
+                      >
+                        {n > 0 && <span className="absolute top-0 right-0 left-16 border-t ios-hairline" />}
+                        {drv.photo ? (
+                          <img src={drv.photo} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
                         ) : (
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            Partner ID: {assignedDriverId.slice(-6)}
+                          <span className="w-9 h-9 rounded-full flex items-center justify-center font-bold shrink-0" style={{ backgroundColor: `${IOS.brand}1F`, color: IOS.brand }}>
+                            {drv.name.charAt(0).toUpperCase()}
                           </span>
                         )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      {assignedDriverPhone && (
-                        <>
-                          <a
-                            href={"tel:" + assignedDriverPhone}
-                            className="p-2 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 transition-colors"
-                            title="Call Driver"
-                          >
-                            <PhoneCall className="w-3.5 h-3.5" />
-                          </a>
-                          <a
-                            href={"https://wa.me/91" + assignedDriverPhone}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
-                            title="WhatsApp Driver"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                          </a>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsChangingDriver(true)}
-                        className="text-[11px] font-bold text-amber-600 hover:text-amber-700 hover:underline px-2 py-1 cursor-pointer"
-                      >
-                        Change rider
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[16px] truncate">{drv.name}</span>
+                          {drv.phone && <span className="block text-[13px] ios-secondary">{drv.phone}</span>}
+                        </span>
+                        <span className="text-[13px] ios-secondary shrink-0">{activeCount === 0 ? "Free" : `${activeCount} on the way`}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleUnassignDriver}
-                        disabled={isAssigning}
-                        className="text-[11px] font-bold text-rose-500 hover:text-rose-700 hover:underline px-2 py-1 cursor-pointer"
-                      >
-                        Take back
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 1-tap dispatch shortcut if status is not yet Out for Delivery */}
-                  {status !== ORDER_STATUS.OUT_FOR_DELIVERY && !isDelivered && !isCancelled && (
+                    );
+                  })
+                )}
+                {assignedDriverName && (
+                  <div className="flex border-t ios-hairline">
                     <button
                       type="button"
-                      onClick={() => onUpdateStatus(orderId, ORDER_STATUS.OUT_FOR_DELIVERY, order)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-[#FF5B00] hover:bg-[#E04E00] text-white font-black text-xs flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs transition-all active:scale-[0.99]"
+                      onClick={() => setIsChangingDriver((v) => !v)}
+                      className="flex-1 py-3 text-[15px] font-semibold cursor-pointer"
+                      style={{ color: IOS.brand }}
                     >
-                      <Truck className="w-3.5 h-3.5" />
-                      <span>Send out for delivery</span>
+                      {isChangingDriver ? "Keep this rider" : "Change rider"}
                     </button>
-                  )}
-                </div>
-              ) : (
-                /* Unassigned OR Changing Rider: Clear "Give to rider" Choice with Real Active Riders */
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11.5px] text-slate-500 dark:text-zinc-400 font-medium leading-relaxed">
-                      {isChangingDriver ? "Choose another rider to reassign:" : "Tap a rider to give this order:"}
-                    </p>
-                    {isChangingDriver && (
-                      <button
-                        type="button"
-                        onClick={() => setIsChangingDriver(false)}
-                        className="text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
-                      >
-                        Cancel
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleUnassignDriver}
+                      disabled={isAssigning}
+                      className="flex-1 py-3 text-[15px] font-semibold border-l ios-hairline cursor-pointer disabled:opacity-50"
+                      style={{ color: IOS.red }}
+                    >
+                      Take back
+                    </button>
                   </div>
-
-                  {activeDrivers.length === 0 ? (
-                    <div className="p-4 rounded-xl border border-dashed text-center text-xs text-slate-400">
-                      No active riders found. Add riders in the Drivers tab.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {activeDrivers.map((drv) => {
-                        const activeCount = driverLoads[drv.id] || 0;
-                        const isCurrentAssigned = drv.id === assignedDriverId;
-
-                        return (
-                          <button
-                            key={drv.id}
-                            type="button"
-                            onClick={() => handleAssignDriver(drv)}
-                            disabled={isAssigning || isCurrentAssigned}
-                            className={"p-2.5 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer " + (
-                              isCurrentAssigned
-                                ? "opacity-40 cursor-not-allowed bg-slate-100 dark:bg-zinc-800/40 border-slate-200"
-                                : darkMode
-                                ? "bg-[#1A1D26] hover:bg-zinc-800 text-zinc-100 border-zinc-700 hover:border-[#FF5B00]/50"
-                                : "bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200 hover:border-[#FF5B00]/50"
-                            )}
-                          >
-                            <div className="flex items-center space-x-2.5 min-w-0">
-                              {drv.photo ? (
-                                <img
-                                  src={drv.photo}
-                                  alt={drv.name}
-                                  className="w-7 h-7 rounded-full object-cover shrink-0"
-                                />
-                              ) : (
-                                <div className="w-7 h-7 rounded-full bg-[#FF5B00]/15 text-[#FF5B00] font-black text-xs flex items-center justify-center shrink-0">
-                                  {drv.name.charAt(0).toUpperCase()}
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <span className="font-bold text-xs block truncate">
-                                  {drv.name}
-                                </span>
-                                {drv.phone && (
-                                  <span className="text-[10px] text-slate-400 font-mono block">
-                                    {drv.phone}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            <span
-                              className={"text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1 " + (
-                                activeCount === 0
-                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                              )}
-                            >
-                              {activeCount === 0 ? "0 orders" : `${activeCount} active`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 4. Interactive Warehouse Packing Checklist */}
-            <div
-              className={"p-4 rounded-2xl border space-y-3 " + (
-                darkMode ? "bg-[#161822] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-              )}
-            >
-              <div className="flex items-center justify-between border-b pb-2.5 border-slate-200/50">
-                <div className="flex items-center space-x-2">
-                  <Package className="w-4 h-4 text-[#FF5B00]" />
-                  <span className="font-black text-xs uppercase tracking-wider text-slate-800 dark:text-zinc-100">
-                    Warehouse Picking Checklist ({packedItemsCount}/{totalItemsCount})
-                  </span>
-                </div>
-                {totalItemsCount > 1 && (
-                  <button
-                    type="button"
-                    onClick={markAllChecked}
-                    className="text-[11px] font-black text-[#FF5B00] hover:underline cursor-pointer"
-                  >
-                    Check All ({totalItemsCount})
-                  </button>
                 )}
               </div>
-
-              {/* Progress Bar */}
-              <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                <div
-                  style={{ width: (totalItemsCount > 0 ? (packedItemsCount / totalItemsCount) * 100 : 0) + "%" }}
-                  className="h-full bg-gradient-to-r from-[#FF5E00] to-emerald-500 transition-all duration-300"
-                />
-              </div>
-
-              <div className="space-y-4 pt-1">
-                {itemGroups.map((group) => (
-                <div key={group.distributor} className="space-y-2">
-                  <div className="flex items-baseline justify-between px-0.5">
-                    <span className={"text-[11px] font-black uppercase tracking-wider " + (darkMode ? "text-zinc-300" : "text-slate-700")}>
-                      From {group.distributor}
-                    </span>
-                    <span className="text-[10.5px] font-semibold text-slate-500">
-                      {group.entries.length} item{group.entries.length === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                {group.entries.map(({ item, index: idx }) => {
-                  const isChecked = !!checkedItems[idx];
-                  const qty = item.qty || item.quantity || 1;
-                  const price = Number(item.price) || 0;
-
-                  return (
-                    <div
-                      key={idx}
-                      onClick={() => toggleCheckItem(idx)}
-                      className={"p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all " + (
-                        isChecked
-                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-300"
-                          : darkMode
-                          ? "bg-[#1A1D26] border-zinc-700/60 hover:bg-zinc-800"
-                          : "bg-slate-50 border-slate-200/80 hover:bg-slate-100"
-                      )}
-                    >
-                      <div className="flex items-center space-x-3 min-w-0">
-                        <div
-                          className={"w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors " + (
-                            isChecked
-                              ? "bg-emerald-500 border-emerald-500 text-white"
-                              : "border-slate-400 bg-transparent"
-                          )}
-                        >
-                          {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                        </div>
-                        <div className="min-w-0">
-                          <span
-                            className={"font-black text-xs block break-words " + (
-                              isChecked ? "line-through opacity-60" : ""
-                            )}
-                          >
-                            {item.name}
-                          </span>
-                          <span className="text-[10.5px] text-slate-500 font-medium">
-                            Quantity: <strong className="text-[#FF5B00] font-black">{qty} units</strong> · ₹{price} each
-                          </span>
-                        </div>
-                      </div>
-
-                      <span className="font-mono font-black text-xs shrink-0 pl-2">
-                        ₹{price * qty}
-                      </span>
-                    </div>
-                  );
-                })}
-                </div>
-                ))}
-              </div>
-
-              {allItemsPacked && !isDelivered && (
-                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-black flex items-center space-x-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 stroke-[2.5]" />
-                  <span>All {totalItemsCount} items picked and verified into the bag</span>
-                </div>
-              )}
-
-              {/* PLACE ALL IN PACKET — one-tap: checks all items + marks packed */}
-              {!isDelivered && !isCancelled && !allItemsPacked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    markAllChecked();
-                    if (!isPacking) onUpdateStatus(orderId, ORDER_STATUS.PACKED, order);
-                  }}
-                  className="w-full py-3.5 px-4 rounded-xl font-black text-xs cursor-pointer active:scale-[0.98] transition-all flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
-                >
-                  <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-                  <span>PLACE ALL {totalItemsCount} ITEMS IN PACKET</span>
-                </button>
-              )}
             </div>
 
-            {/* 4. Customer Information & Direct Actions */}
-            <div
-              className={"p-4 rounded-2xl border space-y-3 " + (
-                darkMode ? "bg-[#161822] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-              )}
-            >
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                Customer & Delivery Route
-              </span>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">
-                    {customerName}
-                  </span>
-                  {customerPhone && (
-                    <a href={"tel:+91" + phoneDigits} className="font-mono text-xs font-bold text-slate-500 hover:text-[#FF5B00]">
-                      +91 {phoneDigits || customerPhone}
-                    </a>
+            {/* More about this order */}
+            <details className="ios-card-bg rounded-[14px] p-4 group">
+              <summary className="text-[15px] font-semibold cursor-pointer list-none flex items-center justify-between">
+                More about this order
+                <ChevronRight className="w-4 h-4 ios-secondary transition-transform group-open:rotate-90" />
+              </summary>
+              <div className="pt-3 space-y-3 text-[14px]">
+                <div>
+                  <p className="text-[13px] font-bold ios-secondary">Deliver to</p>
+                  <p className="font-semibold">{customerName}</p>
+                  <p>{address}</p>
+                  {receiver && (
+                    <p className="text-[13px] mt-1" style={{ color: IOS.purple }}>
+                      Recipient: {receiver.name} ({receiver.phone})
+                    </p>
                   )}
                 </div>
-
-                <div className="flex items-start space-x-2 text-xs text-slate-500 dark:text-zinc-400 pt-1">
-                  <MapPin className="w-4 h-4 text-[#FF5B00] shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">{address}</span>
-                </div>
-
-                <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs pt-1">
-                  {customerEmail && (
+                <div className="grid grid-cols-3 gap-2">
+                  {customerPhone ? (
                     <>
-                      <dt className="text-slate-400 font-semibold">Email</dt>
-                      <dd className="font-semibold text-slate-700 dark:text-zinc-300 break-all">{customerEmail}</dd>
+                      <a href={"tel:+91" + phoneDigits} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold text-white" style={{ backgroundColor: IOS.green }}>
+                        <PhoneCall className="w-3.5 h-3.5" /> Call
+                      </a>
+                      <a href={"https://wa.me/91" + phoneDigits} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold" style={{ backgroundColor: `${IOS.green}1F`, color: IOS.green }}>
+                        <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+                      </a>
+                    </>
+                  ) : (
+                    <p className="col-span-2 text-[13px] ios-secondary self-center">No phone number on this order</p>
+                  )}
+                  <a
+                    href={"https://www.google.com/maps/search/?api=1&query=" + (pin ? pin.lat + "," + pin.lng : encodeURIComponent(address))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold ios-fill-bg"
+                    style={{ color: IOS.blue }}
+                  >
+                    <MapPin className="w-3.5 h-3.5" /> Maps
+                  </a>
+                </div>
+                <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-[13px]">
+                  {customerPhone && (
+                    <>
+                      <dt className="ios-secondary">Phone</dt>
+                      <dd>+91 {phoneDigits || customerPhone}</dd>
                     </>
                   )}
-                  <dt className="text-slate-400 font-semibold">Placed</dt>
-                  <dd className="font-semibold text-slate-700 dark:text-zinc-300">
+                  {customerEmail && (
+                    <>
+                      <dt className="ios-secondary">Email</dt>
+                      <dd className="break-all">{customerEmail}</dd>
+                    </>
+                  )}
+                  <dt className="ios-secondary">Placed</dt>
+                  <dd>
                     {orderTimeMs(order)
                       ? new Date(orderTimeMs(order)).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
                       : "—"}
                   </dd>
                   {pin && (
                     <>
-                      <dt className="text-slate-400 font-semibold">Pin</dt>
-                      <dd className="font-mono font-semibold text-slate-700 dark:text-zinc-300 select-all">
+                      <dt className="ios-secondary">Pin</dt>
+                      <dd className="font-mono select-all">
                         {pin.lat.toFixed(6)}, {pin.lng.toFixed(6)}
                       </dd>
                     </>
                   )}
                   {order.etaMinutes != null && (
                     <>
-                      <dt className="text-slate-400 font-semibold">Promised</dt>
-                      <dd className="font-semibold text-slate-700 dark:text-zinc-300">about {order.etaMinutes} min</dd>
+                      <dt className="ios-secondary">Promised</dt>
+                      <dd>about {order.etaMinutes} min</dd>
+                    </>
+                  )}
+                  {order.distanceKm != null && (
+                    <>
+                      <dt className="ios-secondary">Distance</dt>
+                      <dd style={{ color: Number(order.distanceKm) > 8 ? IOS.orange : undefined }}>
+                        {Number(order.distanceKm).toFixed(1)} km from the shop{Number(order.distanceKm) > 8 ? " · beyond 8 km, you decide" : ""}
+                      </dd>
+                    </>
+                  )}
+                  {order.otp && (
+                    <>
+                      <dt className="ios-secondary">Delivery code</dt>
+                      <dd className="font-mono font-bold tracking-wider" style={{ color: IOS.orange }}>
+                        {order.otp}
+                      </dd>
                     </>
                   )}
                 </dl>
 
-                {order.distanceKm != null && (
-                  <div className="flex items-center space-x-2 text-xs pt-1">
-                    <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                      Number(order.distanceKm) > 8
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                    }`}>
-                      📍 {Number(order.distanceKm).toFixed(1)} km from store {Number(order.distanceKm) > 8 ? "· Beyond 8 km, you decide" : "· Within 8 km"}
-                    </span>
-                  </div>
-                )}
-
-                {receiver && (
-                  <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-bold">
-                    Recipient: {receiver.name} ({receiver.phone})
-                  </div>
-                )}
-              </div>
-
-              {/* Action shortcuts: Call, WhatsApp, Google Maps */}
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/50">
-                {customerPhone ? (
-                  <>
-                    <a
-                      href={"tel:+91" + phoneDigits}
-                      className="flex items-center justify-center space-x-1.5 py-2.5 px-3 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-xs hover:bg-emerald-500/25 transition-colors"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      <span>Call</span>
-                    </a>
-                    <a
-                      href={"https://wa.me/91" + phoneDigits}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center space-x-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-black text-xs hover:bg-emerald-700 transition-colors shadow-xs"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>WhatsApp</span>
-                    </a>
-                  </>
-                ) : (
-                  <div className="col-span-2 text-[11px] text-slate-400 italic">
-                    No phone number provided
-                  </div>
-                )}
-
-                <a
-                  href={"https://www.google.com/maps/search/?api=1&query=" + (pin ? pin.lat + "," + pin.lng : encodeURIComponent(address))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={"flex items-center justify-center space-x-1.5 py-2.5 px-3 rounded-xl font-black text-xs border transition-colors " + (
-                    darkMode
-                      ? "bg-slate-800 text-slate-300 border-zinc-700 hover:bg-slate-700"
-                      : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
-                  )}
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>Maps</span>
-                  <ExternalLink className="w-3 h-3 ml-0.5" />
-                </a>
-              </div>
-            </div>
-
-            {/* 4b. The bill, as the customer saw it */}
-            {(() => {
-              const fee = deliveryFeeParts(order);
-              const sub = Number(order?.subtotal) || items.reduce((t, it) => t + (Number(it.price) || 0) * (Number(it.qty || it.quantity) || 1), 0);
-              const off = Number(order?.discount ?? order?.couponDiscount) || 0;
-              const wallet = Math.max(0, Number(order?.walletUsed) || 0);
-              const handling = Number(order?.handlingFee ?? Math.max(0, Number(totalAmount) + wallet - sub - (Number(order?.deliveryFee) || 0) + off)) || 0;
-              const rows = [
-                ["Items (" + items.reduce((t, it) => t + (Number(it.qty || it.quantity) || 1), 0) + ")", "₹" + sub],
-                ...(fee.night > 0 && fee.base === 0
-                  ? [["Delivery (by distance)", "₹" + fee.night]]
-                  : [["Delivery", fee.base > 0 ? "₹" + fee.base : "Free"], ...(fee.night > 0 ? [["Distance charge", "₹" + fee.night]] : [])]),
-                ...(fee.extra > 0 ? [[fee.extraLabel, "₹" + fee.extra]] : []),
-                ...(handling > 0 ? [["Handling", "₹" + handling]] : []),
-                ...(off > 0 ? [["Discount" + (order.couponCode ? " (" + order.couponCode + ")" : ""), "−₹" + off]] : []),
-                ...(wallet > 0 ? [["Customer wallet", "−₹" + wallet]] : []),
-              ];
-              return (
-                <div className={"p-4 rounded-2xl border " + (darkMode ? "bg-[#161822] border-zinc-800" : "bg-white border-slate-200 shadow-xs")}>
-                  <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block mb-2">Bill</span>
-                  <dl className="space-y-1 text-xs">
-                    {rows.map(([k, v]) => (
-                      <div key={k} className="flex justify-between">
-                        <dt className="text-slate-500 dark:text-zinc-400 font-semibold">{k}</dt>
-                        <dd className="font-bold tabular-nums text-slate-800 dark:text-zinc-200">{v}</dd>
-                      </div>
-                    ))}
-                    <div className="flex justify-between pt-1.5 mt-1 border-t border-slate-200/60 dark:border-zinc-800">
-                      <dt className="font-black text-slate-900 dark:text-white">Customer pays</dt>
-                      <dd className="font-black tabular-nums text-slate-900 dark:text-white">₹{totalAmount}</dd>
+                {/* Move the order to any stage by hand (website). */}
+                {!isCancelled && (
+                  <div>
+                    <p className="text-[13px] font-bold ios-secondary mb-1.5">Set the stage by hand</p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[
+                        [ORDER_STATUS.PLACED, "Placed"],
+                        [ORDER_STATUS.PACKED, "Packing"],
+                        [ORDER_STATUS.OUT_FOR_DELIVERY, "On the way"],
+                        [ORDER_STATUS.DELIVERED, "Delivered"],
+                      ].map(([key, label]) => {
+                        const current = (status === "Packing" ? ORDER_STATUS.PACKED : status) === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={graceLocked && key !== ORDER_STATUS.PLACED}
+                            onClick={() => onUpdateStatus(orderId, key, order)}
+                            className={`py-2 rounded-lg text-[12px] font-semibold cursor-pointer disabled:opacity-40 ${current ? "text-white" : "ios-fill-bg"}`}
+                            style={current ? { backgroundColor: IOS.brand } : undefined}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
-                  </dl>
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                    {isOnlinePaid
-                      ? "Already paid online. The rider collects nothing."
-                      : `The rider collects ₹${totalAmount} at the door.`}
-                  </p>
-                  {order.razorpayPaymentId && (
-                    <p className="mt-2 text-[11px] text-slate-400 font-mono select-all break-all">Payment ref: {order.razorpayPaymentId}</p>
-                  )}
-                  {/* Where it was placed: an app from before a fee was added doesn't charge it. */}
-                  {PLACED_FROM[order.platform] && (
-                    <p className="mt-2 text-[11px] text-slate-500 dark:text-zinc-400">Placed from {PLACED_FROM[order.platform]}</p>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* 5. Payment & delivery OTP */}
-            <div
-              className={"p-4 rounded-2xl border space-y-3 " + (
-                darkMode ? "bg-[#161822] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 block">
-                    Payment Method
-                  </span>
-                  <span
-                    className={"font-black text-xs mt-0.5 inline-block " + (
-                      isOnlinePaid ? "text-emerald-500" : "text-amber-500"
-                    )}
-                  >
-                    {isOnlinePaid ? "PREPAID ONLINE" : "CASH ON DELIVERY (COD)"}
-                  </span>
-                </div>
-
-                <div className="text-right">
-                  <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 block">
-                    Total Amount
-                  </span>
-                  <span className="font-mono font-black text-base text-slate-900 dark:text-white">
-                    ₹{totalAmount}
-                  </span>
-                </div>
-              </div>
-
-              {order.otp && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
-                  <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400 font-bold text-xs">
-                    <KeyRound className="w-4 h-4" />
-                    <span>Customer OTP:</span>
                   </div>
-                  <span className="font-mono font-black text-lg text-amber-500 tracking-wider">
-                    {order.otp}
-                  </span>
-                </div>
-              )}
-            </div>
+                )}
 
-            {/* 6. Danger Zone: Reject Order */}
-            {!isDelivered && !isCancelled && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateStatus(orderId, ORDER_STATUS.CANCELLED, order);
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl text-rose-500 hover:bg-rose-500/10 border border-rose-500/30 text-xs font-bold transition-all cursor-pointer flex items-center justify-center space-x-1.5"
-                >
-                  <XCircle className="w-4 h-4" />
-                  <span>Reject Order with Reason</span>
-                </button>
+                {!isFinished && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateStatus(orderId, ORDER_STATUS.CANCELLED, order)}
+                    className="w-full flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold cursor-pointer"
+                    style={{ color: IOS.red }}
+                  >
+                    <XCircle className="w-4 h-4" /> Cancel or reject order with reason
+                  </button>
+                )}
               </div>
-            )}
+            </details>
           </div>
+
+          {/* The next step, pinned to the bottom as on the iPhone */}
+          {!isFinished && (
+            <div className="shrink-0 px-4 pt-2.5 pb-[max(8px,env(safe-area-inset-bottom,0px))] border-t ios-hairline" style={{ background: "var(--ios-card)" }}>
+              {isPlaced &&
+                primary(graceLocked ? `Start packing in ${liveGraceSeconds}s` : "Start packing", () => onUpdateStatus(orderId, ORDER_STATUS.PACKED, order), IOS.orange, graceLocked)}
+              {isPacking &&
+                (isAwaitingPickup ? (
+                  <div className="space-y-1 pb-1">
+                    <p className="flex items-center justify-center gap-1.5 text-[15px] font-semibold" style={{ color: IOS.purple }}>
+                      <Truck className="w-4 h-4" /> {assignedDriverName || "The rider"} is coming to collect it
+                    </p>
+                    <div className="flex">
+                      <button type="button" onClick={openRiderPicker} className="flex-1 py-2 text-[15px] font-semibold cursor-pointer" style={{ color: IOS.orange }}>
+                        Change rider
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateStatus(orderId, ORDER_STATUS.OUT_FOR_DELIVERY, order)}
+                        className="flex-1 py-2 text-[15px] font-semibold cursor-pointer"
+                        style={{ color: IOS.purple }}
+                      >
+                        Send it out now
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  primary("Assign rider", openRiderPicker)
+                ))}
+              {isOut && primary("Confirm delivered", () => onUpdateStatus(orderId, ORDER_STATUS.DELIVERED, order))}
+            </div>
+          )}
         </div>
       </div>
 

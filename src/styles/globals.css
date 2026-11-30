@@ -866,6 +866,8 @@ textarea:focus-visible,
   --ios-secondary: rgba(60, 60, 67, 0.6);
   --ios-separator: rgba(60, 60, 67, 0.18);
   --ios-brand: #FF5B00;
+  --ios-tertiary: rgba(60, 60, 67, 0.3);
+  --ios-fill-strong: rgba(120, 120, 128, 0.16);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
   background: var(--ios-page);
   color: var(--ios-label);
@@ -877,6 +879,8 @@ textarea:focus-visible,
   --ios-label: #FFFFFF;
   --ios-secondary: rgba(235, 235, 245, 0.6);
   --ios-separator: rgba(84, 84, 88, 0.65);
+  --ios-tertiary: rgba(235, 235, 245, 0.3);
+  --ios-fill-strong: rgba(120, 120, 128, 0.32);
 }
 .ios-admin .ios-card {
   background: var(--ios-card);
@@ -890,3 +894,7 @@ textarea:focus-visible,
 .ios-admin .ios-hairline { border-color: var(--ios-separator); }
 .ios-admin .ios-grid { stroke: var(--ios-separator); stroke-width: 1; }
 .ios-admin .ios-axis { fill: var(--ios-secondary); font-size: 11px; }
+/* Rows in a grouped section are split by a hairline inset from the left, as in iOS. */
+.ios-admin .ios-rows > .ios-row + .ios-row,
+.ios-admin .ios-rows > * + .ios-row { box-shadow: inset 16px 1px 0 0 var(--ios-card), inset 0 1px 0 0 var(--ios-separator); }
+.ios-admin .ios-row { color: var(--ios-label); }
