@@ -25,6 +25,7 @@ import SpotlightShowcase, { SPOTLIGHT_PAGE_BG } from "../SpotlightShowcase";
 import { uploadStaffPhoto } from "../../lib/staffUpload";
 import { watchSpotlight, saveSpotlight, setSpotlightEnabled, createProductStrict } from "../../lib/db";
 import { isAgeRestricted } from "../../lib/ageGate";
+import { Section, Row, Toggle, FieldRow } from "./ios";
 import {
   LIMITS,
   normalizeSpotlight,
@@ -247,56 +248,29 @@ export default function SpotlightEditor({ catalogue = [], categories = [], showT
   }
 
   return (
-    <div className="space-y-4 pb-24">
-      {/* What it is */}
-      <div className={card}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-[#FFE680] via-[#FFC21A] to-[#E89B00] flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-[#4A2E00]" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-black text-base text-slate-900 dark:text-white">Special tab on the home screen</h2>
-              <p className={help}>
-                A gold tab next to “All” in the shop’s category strip. Tapping it turns the home screen gold and shows your groups and items.
-                The website and both apps show it.
-              </p>
-            </div>
-          </div>
-        </div>
-        {/* Live switch: works at once, separate from Save. */}
-        <div
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
-            saved?.enabled
-              ? "border-[#E0A200]/60 bg-gradient-to-r from-[#FFF4CC] to-[#FFE58A] dark:from-[#3A2B07] dark:to-[#2C2005]"
-              : darkMode
-              ? "border-zinc-800 bg-[#1A1D26]"
-              : "border-slate-200 bg-slate-50"
-          }`}
+    <div className="space-y-6 pb-24 max-w-3xl">
+      {/* As on the iPhone: the live switch, then the words. */}
+      <Section
+        title="Show the special tab"
+        footer="Switches at once, any time. No Save needed, and your other changes stay as they are."
+      >
+        <Row
+          icon={Sparkles}
+          iconColor="#E89B00"
+          label={saved?.enabled ? "On: customers see the special tab" : "Off: customers don't see it"}
         >
-          <div className="min-w-0">
-            <p className={`text-sm font-black ${saved?.enabled ? "text-[#4A2E00] dark:text-[#FFD45C]" : "text-slate-900 dark:text-white"}`}>
-              {saved?.enabled ? "On: customers see the special tab" : "Off: customers don't see it"}
-            </p>
-            <p className={help}>Switches at once, any time. No Save needed, and your other changes stay as they are.</p>
-          </div>
-          <Switch on={Boolean(saved?.enabled)} busy={switching} disabled={switching} label="Show the special tab to customers" onChange={switchLive} />
-        </div>
-        <div className="grid sm:grid-cols-3 gap-3">
-          <div>
-            <label className={label} htmlFor="spot-tab">Tab name *</label>
-            <input id="spot-tab" className={field} value={draft.tabLabel} maxLength={LIMITS.tabLabel} onChange={(e) => set({ tabLabel: e.target.value })} placeholder="e.g. Diwali" />
-          </div>
-          <div>
-            <label className={label} htmlFor="spot-title">Heading *</label>
-            <input id="spot-title" className={field} value={draft.title} maxLength={LIMITS.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Furnishing & Dining" />
-          </div>
-          <div>
-            <label className={label} htmlFor="spot-sub">Line under the heading</label>
-            <input id="spot-sub" className={field} value={draft.subtitle} maxLength={LIMITS.subtitle} onChange={(e) => set({ subtitle: e.target.value })} placeholder="e.g. Handpicked for the season" />
-          </div>
-        </div>
-      </div>
+          <Toggle checked={Boolean(saved?.enabled)} disabled={switching} label="Show the special tab to customers" onChange={() => switchLive()} />
+        </Row>
+      </Section>
+
+      <Section
+        title="Words"
+        footer="A gold tab next to “All” on the home screen of the website and both apps. Tapping it turns the home screen gold and shows your groups and items."
+      >
+        <FieldRow id="spot-tab" label="Tab name" value={draft.tabLabel} maxLength={LIMITS.tabLabel} onChange={(e) => set({ tabLabel: e.target.value })} placeholder="e.g. Diwali" />
+        <FieldRow id="spot-title" label="Heading" value={draft.title} maxLength={LIMITS.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Furnishing & Dining" />
+        <FieldRow id="spot-sub" label="Line under it" value={draft.subtitle} maxLength={LIMITS.subtitle} onChange={(e) => set({ subtitle: e.target.value })} placeholder="e.g. Handpicked for the season" />
+      </Section>
 
       {/* Items on their own: no group needed */}
       <div className={card}>

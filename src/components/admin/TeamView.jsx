@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { UserCog, UserPlus, RefreshCw, Pencil, Trash2, Eye, EyeOff, ShieldCheck } from "lucide-react";
-import AdminSheet from "./AdminSheet";
+import { IOS, Section, Row, Toggle, Field, FieldRow, Pill, FormSheet, ConfirmSheet, EmptyState } from "./ios";
 import { getFirebaseAuth } from "../../lib/firebase";
 import { SECTIONS } from "../../lib/adminAccess";
 
@@ -155,192 +155,127 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
     }
   };
 
-  const card = darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs";
-  const muted = darkMode ? "text-zinc-400" : "text-slate-500";
-  const strong = darkMode ? "text-white" : "text-slate-900";
-  const ghost = darkMode ? "border-zinc-800 text-zinc-300 hover:bg-zinc-800" : "border-slate-200 text-slate-600 hover:bg-slate-50";
-  const field = `w-full h-11 px-3.5 rounded-xl border text-sm font-semibold outline-none focus:border-[#FF5B00] ${
-    darkMode ? "bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-500" : "bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400"
-  }`;
   const label = (id) => SECTIONS.find((s) => s.id === id)?.label || id;
   const canSave =
     form && form.name.trim() && (!isNew || form.email.trim()) && (form.full || form.permissions.length > 0) && !saving;
 
   return (
-    <div className="space-y-4 mt-4">
-      <div className={`rounded-2xl p-5 border flex flex-wrap items-center justify-between gap-3 ${card}`}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#FF5B00]/10 flex items-center justify-center shrink-0">
-            <UserCog className="w-5 h-5 text-[#FF5B00]" />
-          </div>
-          <div className="min-w-0">
-            <h2 className={`font-black text-base ${strong}`}>Team</h2>
-            <p className={`text-xs ${muted}`}>People who can open this admin. Tap a section under a person to give or take it away; it saves at once.</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            aria-label="Refresh"
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-black disabled:opacity-50 cursor-pointer ${ghost}`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-          <button
-            type="button"
-            onClick={openAdd}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black text-white bg-[#FF5B00] hover:bg-[#E04800] cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Add a person
-          </button>
-        </div>
-      </div>
+    <div className="space-y-7 max-w-2xl">
+      <Section footer="They sign in to this admin (iPhone or website) with the email and password you give them, and see only what you tick.">
+        <Row icon={UserPlus} label="Add a person" onClick={openAdd} />
+        <Row icon={RefreshCw} label={loading ? "Checking…" : "Refresh the list"} onClick={loading ? undefined : load} />
+      </Section>
 
-      {error && <p className="text-sm font-semibold text-red-500">{error}</p>}
-
-      {members && members.length === 0 && !error && (
-        <p className={`text-sm text-center py-6 ${muted}`}>Nobody else yet. Add a person to give them access.</p>
+      {error && (
+        <Section>
+          <div className="ios-row px-4 py-3 text-[15px]" style={{ color: IOS.red }}>
+            {error}
+          </div>
+        </Section>
       )}
 
-      {members && members.length > 0 && (
-        <ul className="space-y-2.5">
-          {members.map((m) => {
-            const locked = m.owner || m.uid === currentUid;
-            return (
-              <li key={m.uid} className={`rounded-2xl border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3 ${card}`}>
-                <div className="w-10 h-10 rounded-full bg-[#061838] text-white flex items-center justify-center text-sm font-black shrink-0">
+      {members && members.length === 0 && !error && <EmptyState icon={UserPlus} title="Nobody else yet" detail="Add a person to give them access." />}
+
+      {members &&
+        members.map((m) => {
+          const locked = m.owner || m.uid === currentUid;
+          const busy = savingUid === m.uid;
+          return (
+            <Section
+              key={m.uid}
+              footer={
+                locked
+                  ? m.uid === currentUid
+                    ? "This is you."
+                    : "The shop owner always has full access."
+                  : busy
+                  ? "Saving…"
+                  : "Changes save as you flip them. They see them the next time they open the admin."
+              }
+            >
+              <div className="ios-row flex items-center gap-3 px-4 py-2.5">
+                <span className="w-10 h-10 rounded-full flex items-center justify-center text-[15px] font-bold text-white shrink-0" style={{ backgroundColor: "#061838" }}>
                   {(m.name || m.email || "?").slice(0, 1).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-[180px]">
-                  <p className={`text-sm font-black ${strong}`}>
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[16px] font-semibold truncate">
                     {m.name || m.email}
-                    {m.uid === currentUid && <span className={`ml-1.5 text-[11px] font-semibold ${muted}`}>(you)</span>}
+                    {m.uid === currentUid && <span className="ml-1.5 text-[13px] font-normal ios-secondary">(you)</span>}
                   </p>
-                  <p className={`text-[11px] font-semibold ${muted}`}>{m.email}</p>
-                  {!locked ? (
-                    /* Editable right here: tap a section to give or take it away. */
-                    <div className="mt-2 space-y-2">
-                      {!m.active && (
-                        <span className="inline-block px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10.5px] font-black">Switched off</span>
-                      )}
-                      <label className={`flex items-center gap-2 text-xs font-black cursor-pointer ${strong}`}>
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 accent-[#FF5B00]"
-                          checked={m.full}
-                          disabled={savingUid === m.uid}
-                          onChange={(e) => changeAccess(m, { full: e.target.checked, permissions: e.target.checked ? SECTIONS.map((s) => s.id) : m.permissions })}
-                        />
-                        Full access <span className={`font-semibold ${muted}`}>(everything, including Team)</span>
-                      </label>
-                      {!m.full && (
-                        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`What ${m.name || m.email} can use`}>
-                          {SECTIONS.map((sec) => {
-                            const on = m.permissions.includes(sec.id);
-                            return (
-                              <button
-                                key={sec.id}
-                                type="button"
-                                role="switch"
-                                aria-checked={on}
-                                title={sec.note}
-                                disabled={savingUid === m.uid}
-                                onClick={() => toggleMemberSection(m, sec.id)}
-                                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 ${
-                                  on
-                                    ? "bg-[#FF5B00] border-[#FF5B00] text-white"
-                                    : darkMode
-                                      ? "border-zinc-700 text-zinc-400 hover:bg-zinc-800"
-                                      : "border-slate-200 text-slate-500 hover:bg-slate-50"
-                                }`}
-                              >
-                                {on ? "✓ " : ""}
-                                {sec.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {savingUid === m.uid && <p className={`text-[11px] font-semibold ${muted}`}>Saving…</p>}
-                    </div>
-                  ) : (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {!m.active && (
-                      <span className="px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10.5px] font-black">Switched off</span>
-                    )}
-                    {m.full ? (
-                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10.5px] font-black inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3" /> Full access
-                      </span>
-                    ) : (
-                      m.permissions.map((id) => (
-                        <span key={id} className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold ${darkMode ? "bg-zinc-800 text-zinc-300" : "bg-slate-100 text-slate-600"}`}>
-                          {label(id)}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                  )}
+                  <p className="text-[13px] ios-secondary truncate">{m.email}</p>
                 </div>
-                {!locked && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActive(m, !m.active)}
-                      className={`px-3 py-2 rounded-xl border text-xs font-black cursor-pointer ${ghost}`}
-                    >
-                      {m.active ? "Switch off" : "Switch on"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(m)}
-                      aria-label={`Change ${m.name}'s name`}
-                      className={`px-3 py-2 rounded-xl border text-xs font-black cursor-pointer inline-flex items-center gap-1 ${ghost}`}
-                    >
-                      <Pencil className="w-3.5 h-3.5" /> Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRemoving(m)}
-                      aria-label={`Remove ${m.name}`}
-                      className={`px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer text-rose-500 ${ghost}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                {locked && (
+                  <Pill color={m.full ? IOS.green : "#8E8E93"} filled={false}>
+                    <ShieldCheck className="w-3 h-3" /> {m.full ? "Full access" : m.permissions.map(label).join(", ")}
+                  </Pill>
                 )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </div>
+
+              {!locked && (
+                <>
+                  <Row label="Can sign in">
+                    <Toggle checked={m.active !== false} onChange={(on) => setActive(m, on)} label={`${m.name || m.email} can sign in`} />
+                  </Row>
+                  <Row label="Full access" detail="Everything, including adding and removing people.">
+                    <Toggle
+                      checked={m.full}
+                      disabled={busy}
+                      label={`${m.name || m.email} has full access`}
+                      onChange={(on) => changeAccess(m, { full: on, permissions: on ? SECTIONS.map((s) => s.id) : m.permissions })}
+                    />
+                  </Row>
+                  {!m.full &&
+                    SECTIONS.map((sec) => (
+                      <Row key={sec.id} label={sec.label} detail={sec.note} className="pl-8">
+                        <Toggle
+                          checked={m.permissions.includes(sec.id)}
+                          disabled={busy}
+                          label={`${m.name || m.email} can use ${sec.label}`}
+                          onChange={() => toggleMemberSection(m, sec.id)}
+                        />
+                      </Row>
+                    ))}
+                  <Row onClick={() => openEdit(m)}>
+                    <span className="flex-1 flex items-center gap-2 text-[16px]" style={{ color: IOS.brand }}>
+                      <Pencil className="w-4 h-4" /> Change their name
+                    </span>
+                  </Row>
+                  <Row onClick={() => setRemoving(m)}>
+                    <span className="flex-1 flex items-center gap-2 text-[16px]" style={{ color: IOS.red }}>
+                      <Trash2 className="w-4 h-4" /> Remove from the team
+                    </span>
+                  </Row>
+                </>
+              )}
+            </Section>
+          );
+        })}
 
       {/* Add or change a person */}
-      <AdminSheet open={Boolean(form)} onClose={() => !saving && setForm(null)} labelledBy="team-form-title" darkMode={darkMode}>
+      <FormSheet
+        open={Boolean(form)}
+        title={form ? (isNew ? "Add a person" : `${form.name || form.email}`) : ""}
+        onCancel={() => setForm(null)}
+        onSave={save}
+        saveLabel={isNew ? "Add" : "Save"}
+        canSave={!!canSave}
+        busy={saving}
+      >
         {form && (
-          <div className="px-5 pt-2 pb-5 space-y-4 max-h-[80vh] overflow-y-auto">
-            <h3 id="team-form-title" className={`text-lg font-black ${strong}`}>
-              {isNew ? "Add a person" : `${form.name || form.email}'s access`}
-            </h3>
-
-            <div className="space-y-2.5">
-              <input className={field} placeholder="Their name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Their name" />
+          <>
+            <Section
+              footer={
+                isNew
+                  ? "Give them this email and password to sign in, on the website admin and the iPhone admin. If the email already has an account (for example they use Google on the website), the password is ignored; they can set one with “Forgot password” on the website admin."
+                  : undefined
+              }
+            >
+              <FieldRow placeholder="Their name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Their name" autoFocus />
               {isNew && (
                 <>
-                  <input
-                    className={field}
-                    type="email"
-                    autoComplete="off"
-                    placeholder="Their email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    aria-label="Their email"
-                  />
-                  <div className="relative">
-                    <input
-                      className={`${field} pr-11`}
+                  <FieldRow type="email" autoComplete="off" placeholder="Their email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-label="Their email" />
+                  <div className="ios-row flex items-center gap-2 px-4 min-h-[44px] py-2">
+                    <Field
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
                       placeholder="A password for them (8+ characters)"
@@ -348,95 +283,51 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       aria-label="A password for them"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 cursor-pointer ${muted}`}
-                    >
+                    <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="p-1 cursor-pointer ios-secondary">
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <p className={`text-[11px] ${muted}`}>
-                    They sign in with this email and password, on the website admin and the iPhone admin. If the email already has an
-                    account (for example they sign in with Google), the password is ignored and they keep signing in the way they do now;
-                    the iPhone admin then needs a password, which they can set with &ldquo;Forgot password&rdquo; on the website admin.
-                  </p>
                 </>
               )}
-            </div>
+            </Section>
 
-            <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${darkMode ? "border-zinc-800" : "border-slate-200"}`}>
-              <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#FF5B00]" checked={form.full} onChange={(e) => setForm({ ...form, full: e.target.checked })} />
-              <span>
-                <span className={`block text-sm font-black ${strong}`}>Full access</span>
-                <span className={`block text-[11px] ${muted}`}>Everything, including adding and removing people here.</span>
-              </span>
-            </label>
+            <Section>
+              <Row label="Full access" detail="Everything, including adding and removing people here.">
+                <Toggle checked={form.full} onChange={(on) => setForm({ ...form, full: on })} label="Full access" />
+              </Row>
+            </Section>
 
             {!form.full && (
-              <div className="space-y-1.5">
-                <p className={`text-[11px] font-black uppercase tracking-wide ${muted}`}>What they can use</p>
+              <Section title="What they can use">
                 {SECTIONS.map((s) => (
-                  <label
-                    key={s.id}
-                    className={`flex items-start gap-3 px-3 py-2.5 rounded-xl cursor-pointer ${darkMode ? "hover:bg-zinc-900" : "hover:bg-slate-50"}`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 w-4 h-4 accent-[#FF5B00]"
-                      checked={form.permissions.includes(s.id)}
-                      onChange={() => toggleSection(s.id)}
-                    />
-                    <span>
-                      <span className={`block text-sm font-bold ${strong}`}>{s.label}</span>
-                      <span className={`block text-[11px] ${muted}`}>{s.note}</span>
-                    </span>
-                  </label>
+                  <Row key={s.id} label={s.label} detail={s.note}>
+                    <Toggle checked={form.permissions.includes(s.id)} onChange={() => toggleSection(s.id)} label={s.label} />
+                  </Row>
                 ))}
-              </div>
+              </Section>
             )}
 
-            {formError && <p className="text-sm font-semibold text-red-500">{formError}</p>}
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setForm(null)} disabled={saving} className={`flex-1 py-3 rounded-xl text-sm font-bold border cursor-pointer ${ghost}`}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={save}
-                disabled={!canSave}
-                className="flex-1 py-3 rounded-xl text-sm font-black text-white bg-[#FF5B00] hover:bg-[#E04800] disabled:opacity-50 cursor-pointer"
-              >
-                {saving ? "Saving…" : isNew ? "Add" : "Save"}
-              </button>
-            </div>
-          </div>
+            {formError && (
+              <Section>
+                <div className="ios-row px-4 py-3 text-[15px]" style={{ color: IOS.red }}>
+                  {formError}
+                </div>
+              </Section>
+            )}
+          </>
         )}
-      </AdminSheet>
+      </FormSheet>
 
-      {/* Remove */}
-      <AdminSheet open={Boolean(removing)} onClose={() => !saving && setRemoving(null)} labelledBy="team-remove-title" darkMode={darkMode}>
-        {removing && (
-          <div className="px-5 pt-2 pb-5 space-y-4">
-            <h3 id="team-remove-title" className={`text-lg font-black ${strong}`}>Remove {removing.name || removing.email}?</h3>
-            <p className={`text-sm ${muted}`}>They won&apos;t be able to open the admin any more. Their sign-in account stays, so you can add them again later.</p>
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setRemoving(null)} disabled={saving} className={`flex-1 py-3 rounded-xl text-sm font-bold border cursor-pointer ${ghost}`}>
-                Keep
-              </button>
-              <button
-                type="button"
-                onClick={remove}
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl text-sm font-black text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
-              >
-                {saving ? "Removing…" : "Remove"}
-              </button>
-            </div>
-          </div>
-        )}
-      </AdminSheet>
+      <ConfirmSheet
+        open={Boolean(removing)}
+        title={`Remove ${removing?.name || removing?.email || ""}?`}
+        message="They won't be able to open the admin any more. Their sign-in account stays, so you can add them again later."
+        confirmLabel="Remove"
+        cancelLabel="Keep"
+        busy={saving}
+        onCancel={() => setRemoving(null)}
+        onConfirm={remove}
+      />
     </div>
   );
 }

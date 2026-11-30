@@ -9,8 +9,10 @@ import {
   ArrowDownToLine,
   Boxes,
   Barcode,
-  Truck
+  Truck,
+  ChevronsUpDown,
 } from "lucide-react";
+import { IOS, Card, Section, Row, Button, EmptyState } from "./ios";
 
 export default function BatchInwardView({
   batchInwardList = [],
@@ -43,215 +45,73 @@ export default function BatchInwardView({
     setBatchInwardList((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  /* Laid out as the iPhone's "Add many at once": who the stock is from, then
+     each item with what you're adding, then Save stock. The website adds it by
+     scanning barcodes one after another or pasting a list. */
   return (
-    <div className="space-y-4">
-      {/* 1. Header Banner & Triggers */}
-      <div
-        className={`rounded-2xl p-5 border flex items-center justify-between flex-wrap gap-4 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="space-y-1 max-w-xl">
-          <div className="flex items-center space-x-2">
-            <ArrowDownToLine className="w-5 h-5 text-emerald-500" />
-            <h2 className="font-black text-base text-slate-900 dark:text-white">
-              Add many at once
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Scan barcodes one after another, or paste a list, to add stock to many items together.
-          </p>
-        </div>
-
-        <div className="flex items-center space-x-2 flex-wrap gap-2">
-          {/* Who the stock came from */}
-          <div className="flex items-center space-x-1.5">
-            <Truck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <select
-              value={batchDistributor}
-              onChange={(e) => setBatchDistributor(e.target.value)}
-              className={`text-xs font-bold px-3 py-2 rounded-xl border outline-none cursor-pointer ${
-                darkMode
-                  ? "bg-[#1A1D26] border-zinc-700 text-zinc-200"
-                  : "bg-white border-slate-200 text-slate-800"
-              }`}
-            >
-              <option value="">From: Myself</option>
+    <div className="space-y-6 max-w-2xl">
+      <Section footer="Pick who the stock is from, then scan barcodes one after another or paste a list.">
+        <label className="ios-row flex items-center gap-3 px-4 min-h-[44px] py-2 cursor-pointer">
+          <span className="text-[16px] flex-1">From</span>
+          <span className="relative flex items-center gap-1 text-[16px] ios-secondary">
+            {batchDistributor || "Myself"}
+            <ChevronsUpDown className="w-4 h-4" />
+            <select value={batchDistributor} onChange={(e) => setBatchDistributor(e.target.value)} aria-label="From" className="ios-keep absolute inset-0 opacity-0 cursor-pointer">
+              <option value="">Myself</option>
               {distributors
                 .filter((d) => !d.isSelf)
                 .map((d) => (
                   <option key={d.id || d.name} value={d.name}>
-                    From: {d.name}
+                    {d.name}
                   </option>
                 ))}
             </select>
-          </div>
+          </span>
+        </label>
+        <Row icon={Camera} label="Scan barcodes" onClick={onOpenContinuousScanner} chevron />
+        <Row icon={FileText} label="Paste a list" onClick={onOpenBulkPasteModal} chevron />
+      </Section>
 
-          <button
-            type="button"
-            onClick={onOpenContinuousScanner}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-black text-xs shadow-md transition-all cursor-pointer flex items-center space-x-1.5 active:scale-95"
-          >
-            <Camera className="w-4 h-4" />
-            <span>Scan barcodes</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenBulkPasteModal}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs border transition-all cursor-pointer flex items-center space-x-1.5 ${
-              darkMode
-                ? "bg-[#1A1D26] hover:bg-zinc-800 text-zinc-200 border-zinc-700"
-                : "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200"
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Paste a list</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Inward Queue Table */}
-      <div
-        className={`rounded-2xl border overflow-hidden transition-colors ${
-          darkMode ? "bg-[#12141A] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="p-4 border-b flex items-center justify-between border-slate-200/50 dark:border-zinc-800">
-          <div>
-            <h3 className="font-black text-sm text-slate-900 dark:text-white">
-              Queued Inward Items ({batchInwardList.length})
-            </h3>
-            <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
-              Total Units to Restock: <strong className="text-emerald-500 font-black">{totalUnits}</strong>
-            </span>
-          </div>
-
-          {batchInwardList.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setBatchInwardList([])}
-              className="text-xs text-rose-500 hover:underline font-bold cursor-pointer"
-            >
-              Clear Queue
-            </button>
-          )}
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead
-              className={`border-b font-black uppercase text-[10.5px] tracking-wider ${
-                darkMode ? "bg-[#14161E] border-zinc-800 text-zinc-400" : "bg-slate-50 border-slate-200 text-slate-500"
-              }`}
-            >
-              <tr>
-                <th className="py-3 px-4">Item</th>
-                <th className="py-3 px-3">Barcode</th>
-                <th className="py-3 px-3">Stock now</th>
-                <th className="py-3 px-4 text-center">Adding</th>
-                <th className="py-3 px-3">New stock</th>
-                <th className="py-3 px-4 text-right">Remove</th>
-              </tr>
-            </thead>
-            <tbody className={`divide-y ${darkMode ? "divide-zinc-800" : "divide-slate-100"}`}>
-              {batchInwardList.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-zinc-400 text-xs">
-                    No items in inward queue. Scan barcodes or paste a list above to begin.
-                  </td>
-                </tr>
-              ) : (
-                batchInwardList.map((item, idx) => (
-                  <tr
-                    key={idx}
-                    className={`transition-colors ${
-                      darkMode ? "hover:bg-[#1A1D26]/70" : "hover:bg-slate-50/70"
-                    }`}
-                  >
-                    <td className="py-3 px-4">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0 border border-slate-200/50 dark:border-zinc-750">
-                          <img
-                            src={item.img}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="font-black text-slate-900 dark:text-white block truncate max-w-xs">
-                            {item.name}
-                          </span>
-                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
-                            {item.brand || "Indian Brand"} · {item.cat || "Grocery"}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-zinc-400">
-                      {item.barcode}
-                    </td>
-                    <td className="py-3 px-3 font-bold text-slate-600 dark:text-zinc-300">
-                      {item.currentStock || 0} units
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <div className="inline-flex items-center space-x-2 bg-slate-100 dark:bg-[#1A1D26] border dark:border-zinc-700/80 p-1 rounded-xl">
-                        <button
-                          type="button"
-                          onClick={() => updateItemQty(idx, -1)}
-                          className="w-6 h-6 rounded-lg bg-white dark:bg-zinc-800 hover:bg-rose-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-white flex items-center justify-center cursor-pointer shadow-xs transition-colors"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="font-mono font-black text-xs w-8 text-center text-[#FF5B00]">
-                          +{item.qtyToAdd || 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateItemQty(idx, 1)}
-                          className="w-6 h-6 rounded-lg bg-white dark:bg-zinc-800 hover:bg-emerald-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-white flex items-center justify-center cursor-pointer shadow-xs transition-colors"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="font-black text-emerald-500 text-xs">
-                        {item.newStock} units
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => removeItem(idx)}
-                        className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Action Bottom Bar */}
-        {batchInwardList.length > 0 && (
-          <div className="p-4 border-t flex items-center justify-between border-slate-200/50 bg-slate-50 dark:bg-[#14161E]">
-            <span className="text-xs font-bold text-slate-600 dark:text-zinc-300">
-              Ready to restock <strong className="text-emerald-500 font-black">+{totalUnits}</strong> units across {batchInwardList.length} products.
-            </span>
-            <button
-              type="button"
-              onClick={() => onApplyBatchInward(batchDistributor)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-6 py-2.5 rounded-xl shadow-md transition-all cursor-pointer active:scale-95 flex items-center space-x-1.5"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Save stock</span>
+      {batchInwardList.length === 0 ? (
+        <EmptyState icon={Boxes} title="Nothing to add yet" detail="Scan barcodes or paste a list above to begin." />
+      ) : (
+        <div className="space-y-2.5">
+          <div className="flex items-center px-1">
+            <p className="flex-1 text-[13px] uppercase ios-secondary">
+              {batchInwardList.length} item{batchInwardList.length === 1 ? "" : "s"} · +{totalUnits} pieces
+            </p>
+            <button type="button" onClick={() => setBatchInwardList([])} className="text-[14px] font-semibold cursor-pointer" style={{ color: IOS.red }}>
+              Clear
             </button>
           </div>
-        )}
-      </div>
+          {batchInwardList.map((item, idx) => (
+            <Card key={idx} radius={10} className="p-2.5 flex items-center gap-3">
+              <span className="w-10 h-10 rounded-lg bg-white overflow-hidden shrink-0">{item.img && <img src={item.img} alt="" className="w-full h-full object-cover" />}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-semibold truncate">{item.name}</p>
+                <p className="text-[11px] ios-secondary">
+                  In stock: {item.currentStock || 0} → {item.newStock}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button type="button" onClick={() => updateItemQty(idx, -1)} aria-label="One less" className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer" style={{ backgroundColor: `${IOS.orange}26`, color: IOS.orange }}>
+                  <Minus className="w-3.5 h-3.5" strokeWidth={3} />
+                </button>
+                <span className="text-[13px] font-bold min-w-[35px] text-center tabular-nums">+{item.qtyToAdd || 1}</span>
+                <button type="button" onClick={() => updateItemQty(idx, 1)} aria-label="One more" className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer" style={{ backgroundColor: `${IOS.orange}26`, color: IOS.orange }}>
+                  <Plus className="w-3.5 h-3.5" strokeWidth={3} />
+                </button>
+                <button type="button" onClick={() => removeItem(idx)} aria-label={`Remove ${item.name}`} className="pl-1 cursor-pointer" style={{ color: IOS.red, opacity: 0.8 }}>
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </Card>
+          ))}
+          <Button size="lg" tint={IOS.orange} onClick={() => onApplyBatchInward(batchDistributor)} className="w-full mt-2.5">
+            Save stock
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

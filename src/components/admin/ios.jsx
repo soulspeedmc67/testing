@@ -87,7 +87,7 @@ export function Toggle({ checked, onChange, disabled, label }) {
 
 /** A text field inside a section row. */
 export const Field = React.forwardRef(function Field({ className = "", multiline, ...rest }, ref) {
-  const cls = cx("w-full bg-transparent outline-none text-[16px] placeholder:text-[var(--ios-tertiary)]", className);
+  const cls = cx("ios-keep w-full bg-transparent outline-none text-[16px] placeholder:text-[var(--ios-tertiary)]", className);
   return multiline ? <textarea ref={ref} className={cls} {...rest} /> : <input ref={ref} className={cls} {...rest} />;
 });
 
@@ -101,7 +101,7 @@ export function SearchField({ value, onChange, placeholder = "Search", className
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 min-w-0 bg-transparent outline-none text-[14px] placeholder:text-[var(--ios-tertiary)]"
+        className="ios-keep flex-1 min-w-0 bg-transparent outline-none text-[14px] placeholder:text-[var(--ios-tertiary)]"
       />
       {value && (
         <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="cursor-pointer">
@@ -120,7 +120,7 @@ export function Chip({ selected, onClick, children, tint, selectedTint = IOS.bra
       onClick={onClick}
       className={cx(
         "shrink-0 whitespace-nowrap text-[12px] font-semibold px-3 py-1.5 rounded-full cursor-pointer",
-        !selected && !tint && "ios-card-bg",
+        !selected && !tint && "ios-chip",
         className
       )}
       style={

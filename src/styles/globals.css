@@ -943,7 +943,7 @@ textarea:focus-visible,
   @media (max-width: 1023px) {
     .ios-admin main :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]) { font-size: 16px !important; }
   }
-  .ios-admin main :is(input, textarea, select):focus { box-shadow: 0 0 0 2px var(--ios-brand) !important; outline: none !important; }
+  .ios-admin main :is(input, textarea, select):not(.ios-keep):focus { box-shadow: 0 0 0 2px var(--ios-brand) !important; outline: none !important; }
 
   /* Brand buttons keep the brand colour; gradients become flat as on iOS. */
   .ios-admin main [class*="bg-gradient-to-r"][class*="from-[#FF5B00]"],
@@ -981,3 +981,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) {
   :where(button, a, [role="button"]) { transition-duration: 0ms; }
 }
+
+/* Filter chips: white on the grey page, grey inside a white card (as iOS). */
+.ios-admin .ios-chip { background: var(--ios-card); }
+.ios-admin :is(.ios-card-bg, .ios-rows) .ios-chip { background: var(--ios-fill); }

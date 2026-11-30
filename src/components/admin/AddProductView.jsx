@@ -9,9 +9,11 @@ import {
   Tag,
   Boxes,
   IndianRupee,
-  Barcode
+  Barcode,
+  ChevronsUpDown,
 } from "lucide-react";
 import ProductImage from "../ProductImage";
+import { IOS, Section, Row, Field, FieldRow, Chip, ChipRow, Button } from "./ios";
 import { Truck } from "lucide-react";
 import { catalogPhotoUrl, loadCatalog, searchCatalog } from "../../lib/productCatalog";
 import { findPhotoFor } from "../../lib/productPhotoFinder";
@@ -115,16 +117,6 @@ export default function AddProductView({
     }
   };
 
-  /* One definition for every box on this form: the styling used to be pasted
-     onto each input, which is how they drifted apart in the first place. */
-  const labelCls =
-    "text-[11px] font-bold uppercase text-slate-600 dark:text-zinc-300 block mb-1";
-  const fieldCls = `w-full text-xs font-bold px-3 py-2.5 rounded-xl border outline-none transition-all ${
-    darkMode
-      ? "bg-[#1A1D26] border-zinc-700 text-white placeholder:text-zinc-500 focus:border-[#FF5B00]"
-      : "bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-[#FF5B00]"
-  }`;
-
   const handleCategoryChange = (newCat) => {
     setProductForm((prev) => ({ ...prev, cat: newCat }));
   };
@@ -145,127 +137,75 @@ export default function AddProductView({
     }));
   };
 
-  return (
-    <div className="space-y-5">
-      {/* 1. Barcode & 4K Camera Banner */}
-      <div
-        className={`rounded-2xl p-5 border flex items-center justify-between flex-wrap gap-4 transition-colors ${
-          darkMode
-            ? "bg-[#14161E] border-zinc-800"
-            : "bg-slate-50 border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="space-y-1 max-w-xl">
-          <div className="flex items-center space-x-2">
-            <Camera className="w-5 h-5 text-[#FF5B00]" />
-            <h2 className="font-black text-base text-slate-900 dark:text-white">
-              Scan the barcode — we fill the rest
-            </h2>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">
-            Point the camera at the barcode on the pack. The name, brand and a photo are filled in for you — you only add the price and how many you have.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenScanner}
-          className="flex items-center space-x-2 bg-[#FF5B00] hover:bg-[#E04E00] text-white px-5 py-2.5 rounded-xl font-black text-xs shadow-md transition-all cursor-pointer active:scale-95"
-        >
-          <Camera className="w-4 h-4" />
-          <span>Scan with Camera</span>
-        </button>
-      </div>
-
-      {/* 2. The photo found for the scanned barcode (Open Food Facts) */}
-      {photoSuggestions.length > 0 && (
-        <div
-          className={`rounded-2xl p-4 sm:p-5 border space-y-3 transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center space-x-2">
-            <ImageIcon className="w-4 h-4 text-[#FF5B00]" />
-            <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white">Photo found for this barcode</h3>
-          </div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-            {photoSuggestions.map((url, idx) => {
-              const isSelected = productForm.img === url;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setProductForm((prev) => ({ ...prev, img: url, imgSource: "openfoodfacts" }))}
-                  className={`relative rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                    isSelected ? "border-[#FF5B00] ring-2 ring-[#FF5B00]/30" : "border-slate-200 dark:border-zinc-700 hover:border-slate-400"
-                  }`}
-                >
-                  <ProductImage src={url} name={productForm.name || "Product"} />
-                  {isSelected && (
-                    <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#FF5B00] text-white flex items-center justify-center shadow-md">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 3. Quick Local FMCG Templates */}
-      <div
-        className={`rounded-2xl p-4 border space-y-2.5 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            Quick 1-Click Templates (Anantnag Essentials)
-          </span>
-          <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold">Tap to auto-fill</span>
-        </div>
-
-        <div className="flex items-center space-x-2 overflow-x-auto scrollbar-none py-1">
-          {quickTemplates.map((tpl, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => handleApplyTemplate(tpl)}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-2 ${
-                darkMode
-                  ? "bg-[#1A1D26] hover:bg-zinc-800 border-zinc-700 text-zinc-200"
-                  : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-              }`}
-            >
-              <img src={tpl.img} alt={tpl.name} className="w-4 h-4 rounded-full object-cover" />
-              <span>{tpl.name}</span>
-            </button>
+  const set = (key) => (e) => setProductForm((p) => ({ ...p, [key]: e.target.value }));
+  const selectRow = (label, id, value, onChange, options) => (
+    <label htmlFor={id} className="ios-row flex items-center gap-3 px-4 min-h-[44px] py-2 cursor-pointer">
+      <span className="text-[16px] flex-1">{label}</span>
+      <span className="relative flex items-center gap-1 text-[16px] ios-secondary max-w-[60%]">
+        <span className="truncate">{options.find((o) => o[0] === value)?.[1] ?? value}</span>
+        <ChevronsUpDown className="w-4 h-4 shrink-0" />
+        <select id={id} value={value} onChange={onChange} className="ios-keep absolute inset-0 opacity-0 cursor-pointer">
+          {options.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
           ))}
-        </div>
-      </div>
+        </select>
+      </span>
+    </label>
+  );
 
-      {/* 4. Product Details Form & Live Card Preview */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Form Fields (2 columns) */}
-        <form
-          onSubmit={onPublishProduct}
-          className={`lg:col-span-2 rounded-2xl p-5 border space-y-4 transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between border-b pb-3 border-slate-200/50 dark:border-zinc-800">
-            <h3 className="font-black text-sm text-slate-900 dark:text-white">
-              Product Information
-            </h3>
-            <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-bold">Only the starred boxes are needed</span>
-          </div>
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 max-w-5xl">
+      <form onSubmit={onPublishProduct} className="xl:col-span-2 space-y-7">
+        {/* Scan the barcode: fills the name, brand and a photo */}
+        <Section footer="Point the camera at the barcode on the pack. The name, brand and a photo are filled in; you add the price and how many you have.">
+          <Row icon={Camera} label="Scan the barcode" onClick={onOpenScanner} chevron />
+        </Section>
 
-          {/* Item name, with names from the product list as you type */}
-          <div className="relative">
-            <label htmlFor="add-name" className={labelCls}>
-              Item name *
-            </label>
+        {photoSuggestions.length > 0 && (
+          <Section title="Photo found for this barcode">
+            <div className="ios-row px-4 py-3 grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+              {photoSuggestions.map((url, idx) => {
+                const isSelected = productForm.img === url;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setProductForm((prev) => ({ ...prev, img: url, imgSource: "openfoodfacts" }))}
+                    className="relative rounded-lg overflow-hidden bg-white cursor-pointer"
+                    style={{ boxShadow: isSelected ? `0 0 0 2px ${IOS.brand}` : undefined }}
+                  >
+                    <ProductImage src={url} name={productForm.name || "Product"} />
+                    {isSelected && (
+                      <span className="absolute top-1 right-1 w-5 h-5 rounded-full text-white flex items-center justify-center" style={{ backgroundColor: IOS.brand }}>
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </Section>
+        )}
+
+        {quickTemplates.length > 0 && (
+          <Section title="Start from an everyday item">
+            <div className="ios-row px-4 py-2.5">
+              <ChipRow>
+                {quickTemplates.map((tpl, idx) => (
+                  <Chip key={idx} onClick={() => handleApplyTemplate(tpl)}>
+                    {tpl.name}
+                  </Chip>
+                ))}
+              </ChipRow>
+            </div>
+          </Section>
+        )}
+
+        {/* About the item */}
+        <Section title="About the item">
+          <div className="ios-row relative px-4 py-2.5">
             <input
               id="add-name"
               type="text"
@@ -276,6 +216,7 @@ export default function AddProductView({
               aria-expanded={showSuggestions}
               aria-controls="add-name-list"
               aria-activedescendant={showSuggestions && activeIndex >= 0 ? `add-name-opt-${activeIndex}` : undefined}
+              aria-label="Item name"
               value={productForm.name}
               onFocus={() => {
                 openCatalog();
@@ -289,20 +230,16 @@ export default function AddProductView({
                 forgetNamePhoto();
               }}
               onKeyDown={handleNameKeyDown}
-              placeholder="Amul Taaza Toned Milk"
-              className={fieldCls}
+              placeholder="Name, e.g. Amul Taaza Milk"
+              className="ios-keep w-full bg-transparent outline-none text-[16px] placeholder:text-[var(--ios-tertiary)]"
             />
-
             {showSuggestions && (
               <ul
                 id="add-name-list"
                 role="listbox"
                 aria-label="Names from the product list"
-                // Keeps focus in the box so a tap picks the name instead of closing the list.
                 onMouseDown={(e) => e.preventDefault()}
-                className={`absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-xl border py-1 shadow-lg ${
-                  darkMode ? "bg-[#1A1D26] border-zinc-700" : "bg-white border-slate-200"
-                }`}
+                className="absolute left-2 right-2 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-xl py-1 shadow-xl ios-card-bg border ios-hairline"
               >
                 {suggestions.map((item, idx) => (
                   <li
@@ -312,316 +249,130 @@ export default function AddProductView({
                     aria-selected={idx === activeIndex}
                     onClick={() => pickSuggestion(item)}
                     onMouseEnter={() => setActiveIndex(idx)}
-                    className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer ${
-                      idx === activeIndex ? (darkMode ? "bg-zinc-800" : "bg-slate-100") : ""
-                    }`}
+                    className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer ${idx === activeIndex ? "ios-fill-bg" : ""}`}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200/50 dark:border-zinc-700/50 overflow-hidden shrink-0 flex items-center justify-center">
+                    <span className="w-8 h-8 rounded-lg bg-white overflow-hidden shrink-0 flex items-center justify-center">
                       <ProductImage src={item.img} name={item.name} size="small" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-bold text-slate-900 dark:text-white truncate">{item.name}</span>
-                      <span className="block text-[10.5px] text-slate-500 dark:text-zinc-400 truncate">
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold truncate">{item.name}</span>
+                      <span className="block text-[12px] ios-secondary truncate">
                         {item.shelf} · {item.aisle}
                       </span>
-                    </div>
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
-
-            {namePhoto.status === "looking" && (
-              <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">Looking for a photo of this item…</p>
-            )}
-            {namePhoto.status === "missing" && (
-              <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-                No photo found for this name. Scan the barcode, or paste a photo link below.
-              </p>
-            )}
-            {namePhoto.status === "found" && (
-              <div
-                className={`mt-2 flex items-center gap-3 rounded-xl border p-2 ${
-                  darkMode ? "border-zinc-700" : "border-slate-200"
-                }`}
-              >
-                <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-zinc-700 shrink-0">
-                  <ProductImage src={namePhoto.img} name={productForm.name} />
-                </div>
-                <p className="flex-1 min-w-0 text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
-                  Photo found on Open Food Facts
-                </p>
-                {productForm.img === namePhoto.img ? (
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-zinc-400 shrink-0">
-                    <Check className="w-3.5 h-3.5" /> In use
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setProductForm((p) => ({ ...p, img: namePhoto.img, imgSource: "openfoodfacts", offBarcode: namePhoto.offBarcode }))
-                    }
-                    className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold shrink-0 cursor-pointer ${
-                      darkMode
-                        ? "border-zinc-600 text-zinc-100 hover:bg-zinc-800"
-                        : "border-slate-300 text-slate-800 hover:bg-slate-50"
-                    }`}
-                  >
-                    Use this photo
-                  </button>
-                )}
-              </div>
-            )}
           </div>
-
-          {/* Only the boxes needed to sell something stay in the open: shelf,
-              size, price, count. Everything else is prefilled or cosmetic and
-              sits under the disclosure below, so manual entry is five taps and
-              a name rather than a ten-field form. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="add-cat" className={labelCls}>
-                Which shelf? *
-              </label>
-              <select
-                id="add-cat"
-                value={productForm.cat}
-                onChange={(e) => handleCategoryChange(e.target.value)}
-                className={`${fieldCls} cursor-pointer`}
-              >
-                {categories
-                  .filter((c) => c !== "All")
-                  .map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="add-unit" className={labelCls}>
-                Size on the pack
-              </label>
-              <input
-                id="add-unit"
-                type="text"
-                value={productForm.unit}
-                onChange={(e) => setProductForm((p) => ({ ...p, unit: e.target.value }))}
-                placeholder="1 kg, 500 ml, 6 pcs"
-                className={fieldCls}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="add-price" className={labelCls}>
-                Price you charge (₹) *
-              </label>
-              <input
-                id="add-price"
-                type="number"
-                required
-                min="1"
-                inputMode="decimal"
-                value={productForm.price}
-                onChange={(e) => setProductForm((p) => ({ ...p, price: e.target.value }))}
-                placeholder="40"
-                className={fieldCls}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="add-stock" className={labelCls}>
-                How many do you have? *
-              </label>
-              <input
-                id="add-stock"
-                type="number"
-                required
-                min="0"
-                inputMode="numeric"
-                value={productForm.stock}
-                onChange={(e) => setProductForm((p) => ({ ...p, stock: e.target.value }))}
-                placeholder="100"
-                className={fieldCls}
-              />
-            </div>
-          </div>
-
-          {/* The listing rule: nothing goes on the app without a photo. */}
-          <div>
-            <label htmlFor="add-img" className={labelCls}>
-              Photo link *
-            </label>
-            <input
-              id="add-img"
-              type="url"
-              required
-              value={productForm.img}
-              onChange={(e) => setProductForm((p) => ({ ...p, img: e.target.value, imgSource: "manual" }))}
-              placeholder="Paste a photo link, or scan the barcode to find one"
-              className={`${fieldCls} font-mono`}
-            />
-            <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-              Every item on the app needs a photo of the pack.
-            </p>
-          </div>
-
-          {/* Who the item came from */}
-          <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-[#14161E]/50">
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="add-distributor" className="text-[11px] font-black uppercase text-slate-700 dark:text-zinc-200 flex items-center space-x-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#FF5B00]" />
-                <span>Distributor</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowNewDistributorInput(!showNewDistributorInput)}
-                className="text-[10.5px] font-black text-[#FF5B00] hover:underline cursor-pointer"
-              >
-                {showNewDistributorInput ? "Pick from list" : "+ New distributor"}
-              </button>
-            </div>
-
-            {showNewDistributorInput ? (
-              <div className="flex items-center space-x-2 mt-1">
-                <input
-                  type="text"
-                  value={newDistributorName}
-                  onChange={(e) => setNewDistributorName(e.target.value)}
-                  placeholder="Distributor name"
-                  className={fieldCls}
-                />
+          {namePhoto.status === "looking" && <div className="ios-row px-4 py-2 text-[13px] ios-secondary">Looking for a photo of this item…</div>}
+          {namePhoto.status === "missing" && (
+            <div className="ios-row px-4 py-2 text-[13px] ios-secondary">No photo found for this name. Scan the barcode, or paste a photo link below.</div>
+          )}
+          {namePhoto.status === "found" && (
+            <div className="ios-row flex items-center gap-3 px-4 py-2">
+              <span className="w-10 h-10 rounded-lg overflow-hidden bg-white shrink-0">
+                <ProductImage src={namePhoto.img} name={productForm.name} />
+              </span>
+              <span className="flex-1 text-[14px]">Photo found for this name</span>
+              {productForm.img === namePhoto.img ? (
+                <span className="flex items-center gap-1 text-[14px] ios-secondary">
+                  <Check className="w-4 h-4" /> In use
+                </span>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    const trimmed = newDistributorName.trim();
-                    if (trimmed) {
-                      if (onQuickAddDistributor) onQuickAddDistributor(trimmed);
-                      setProductForm((p) => ({ ...p, distributor: trimmed }));
-                      setShowNewDistributorInput(false);
-                      setNewDistributorName("");
-                    }
-                  }}
-                  className="bg-[#FF5B00] hover:bg-[#E04E00] text-white px-3.5 py-2.5 rounded-xl text-xs font-black shrink-0 shadow-xs cursor-pointer active:scale-95"
+                  onClick={() => setProductForm((p) => ({ ...p, img: namePhoto.img, imgSource: "openfoodfacts", offBarcode: namePhoto.offBarcode }))}
+                  className="text-[15px] font-semibold cursor-pointer"
+                  style={{ color: IOS.brand }}
                 >
-                  Add
+                  Use this
                 </button>
-              </div>
-            ) : (
-              <select
-                id="add-distributor"
-                value={productForm.distributor || ""}
-                onChange={(e) => setProductForm((p) => ({ ...p, distributor: e.target.value }))}
-                className={`${fieldCls} cursor-pointer`}
-              >
-                <option value="">Myself</option>
-                {distributors
-                  .filter((d) => !d.isSelf)
-                  .map((d) => (
-                    <option key={d.id || d.name} value={d.name}>
-                      {d.name}
-                    </option>
-                  ))}
-              </select>
-            )}
-            <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-              Who you got this item from.
-            </p>
-          </div>
-
-          {/* A plain <details>: no extra state, opens with the keyboard. */}
-          <details className="group">
-            <summary className="cursor-pointer list-none py-2.5 select-none text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              <span className="group-open:hidden">+ Add more details (not needed)</span>
-              <span className="hidden group-open:inline">− Hide extra details</span>
-            </summary>
-
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="add-brand" className={labelCls}>
-                    Brand
-                  </label>
-                  <input
-                    id="add-brand"
-                    type="text"
-                    value={productForm.brand}
-                    onChange={(e) => setProductForm((p) => ({ ...p, brand: e.target.value }))}
-                    placeholder="Amul, Local Kandur"
-                    className={fieldCls}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="add-mrp" className={labelCls}>
-                    Printed MRP (₹)
-                  </label>
-                  <input
-                    id="add-mrp"
-                    type="number"
-                    min="1"
-                    inputMode="decimal"
-                    value={productForm.originalPrice}
-                    onChange={(e) => setProductForm((p) => ({ ...p, originalPrice: e.target.value }))}
-                    placeholder="Shown crossed out"
-                    className={fieldCls}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="add-badge" className={labelCls}>
-                    Tag on the card
-                  </label>
-                  <input
-                    id="add-badge"
-                    type="text"
-                    value={productForm.badge}
-                    onChange={(e) => setProductForm((p) => ({ ...p, badge: e.target.value }))}
-                    placeholder="Fresh, Bestseller"
-                    className={fieldCls}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="add-barcode" className={labelCls}>
-                    Barcode number
-                  </label>
-                  <input
-                    id="add-barcode"
-                    type="text"
-                    inputMode="numeric"
-                    value={productForm.barcode}
-                    onChange={(e) => setProductForm((p) => ({ ...p, barcode: e.target.value }))}
-                    placeholder="8901..."
-                    className={`${fieldCls} font-mono`}
-                  />
-                </div>
-              </div>
-
+              )}
             </div>
-          </details>
+          )}
+          <FieldRow value={productForm.unit} onChange={set("unit")} placeholder="Pack size, e.g. 1 kg or 500 ml" aria-label="Pack size" />
+          {selectRow(
+            "Category",
+            "add-cat",
+            productForm.cat,
+            (e) => handleCategoryChange(e.target.value),
+            categories.filter((c) => c !== "All").map((c) => [c, c])
+          )}
+          {showNewDistributorInput ? (
+            <div className="ios-row flex items-center gap-2 px-4 py-2">
+              <Field value={newDistributorName} onChange={(e) => setNewDistributorName(e.target.value)} placeholder="New distributor's name" aria-label="New distributor" autoFocus />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newDistributorName.trim();
+                  if (trimmed) {
+                    if (onQuickAddDistributor) onQuickAddDistributor(trimmed);
+                    setProductForm((p) => ({ ...p, distributor: trimmed }));
+                    setShowNewDistributorInput(false);
+                    setNewDistributorName("");
+                  }
+                }}
+                className="text-[16px] font-semibold cursor-pointer"
+                style={{ color: IOS.brand }}
+              >
+                Add
+              </button>
+              <button type="button" onClick={() => setShowNewDistributorInput(false)} className="text-[16px] cursor-pointer ios-secondary">
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <>
+              {selectRow("Distributor", "add-distributor", productForm.distributor || "", set("distributor"), [
+                ["", "Myself"],
+                ...distributors.filter((d) => !d.isSelf).map((d) => [d.name, d.name]),
+              ])}
+              <Row onClick={() => setShowNewDistributorInput(true)}>
+                <span className="flex-1 text-[16px]" style={{ color: IOS.brand }}>
+                  + New distributor
+                </span>
+              </Row>
+            </>
+          )}
+        </Section>
 
-          {/* Submit Button */}
-          <div className="pt-2 border-t border-slate-200/50 flex justify-end">
-            <button
-              type="submit"
-              disabled={isPublishing}
-              className="bg-[#FF5B00] hover:bg-[#E04E00] text-white font-black text-xs px-6 py-3 rounded-xl shadow-md transition-all cursor-pointer active:scale-95 flex items-center space-x-2 disabled:opacity-50"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>{isPublishing ? "Saving..." : "Put this item in the shop"}</span>
-            </button>
-          </div>
-        </form>
+        {/* Price and stock */}
+        <Section title="Price and stock">
+          <FieldRow type="number" required min="1" inputMode="decimal" value={productForm.price} onChange={set("price")} placeholder="Price you sell at (₹)" aria-label="Price" />
+          <FieldRow type="number" min="1" inputMode="decimal" value={productForm.originalPrice} onChange={set("originalPrice")} placeholder="MRP printed on the pack (₹, optional)" aria-label="MRP" />
+          <FieldRow type="number" required min="0" inputMode="numeric" value={productForm.stock} onChange={set("stock")} placeholder="How many you have" aria-label="Stock" />
+          <FieldRow value={productForm.badge} onChange={set("badge")} placeholder="Label on the item, e.g. Fresh (optional)" aria-label="Label" />
+        </Section>
+
+        {/* Photo */}
+        <Section title="Photo" footer="Every item on the app needs a photo of the pack.">
+          <FieldRow
+            type="url"
+            required
+            value={productForm.img}
+            onChange={(e) => setProductForm((p) => ({ ...p, img: e.target.value, imgSource: "manual" }))}
+            placeholder="Paste a photo link, starting with https://"
+            aria-label="Photo link"
+            className="font-mono text-[14px]"
+          />
+        </Section>
+
+        {/* More, not needed to sell it */}
+        <Section title="More (optional)">
+          <FieldRow value={productForm.brand} onChange={set("brand")} placeholder="Brand, e.g. Amul" aria-label="Brand" />
+          <FieldRow inputMode="numeric" value={productForm.barcode} onChange={set("barcode")} placeholder="Barcode number" aria-label="Barcode" className="font-mono" />
+        </Section>
+
+        <Button type="submit" size="lg" icon={Plus} disabled={isPublishing} className="w-full">
+          {isPublishing ? "Saving…" : "Put this item in the shop"}
+        </Button>
+      </form>
 
         {/* Live Customer Storefront Preview Card (1 column) */}
-        <div className="space-y-3">
-          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-            Customer App Preview
+        <div className="space-y-2 hidden xl:block">
+          <span className="px-4 text-[13px] uppercase ios-secondary block">
+            How customers see it
           </span>
 
           <div
@@ -665,7 +416,6 @@ export default function AddProductView({
             </div>
           </div>
         </div>
-      </div>
     </div>
   );
 }
