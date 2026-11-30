@@ -451,142 +451,105 @@ export default function AdminAccessGate() {
     return <ProfessionalAdminDashboard isSandbox={false} currentUid={currentUid} access={adminAccess} />;
   }
 
+  /* The sign-in, as on the iPhone admin (AdminSignInView): the title, the
+     owner's email and password, and the orange Sign in button; plus the
+     website's Google sign-in and password reset. Light or dark follows the
+     device, like the app. */
   if (isRestoring) {
     return (
-      <div className="min-h-screen min-h-[100dvh] w-full bg-[#090A0F] flex items-center justify-center p-4">
+      <div className="ios-admin ios-auto min-h-screen min-h-[100dvh] w-full flex items-center justify-center p-4">
         <Head>
-          <title>DASHIT Partner Console</title>
+          <title>DASHit Admin</title>
           <meta name="robots" content="noindex, nofollow, noarchive" />
         </Head>
-        <p className="text-sm font-semibold text-zinc-400">Opening the console…</p>
+        <Loader2 className="w-6 h-6 animate-spin ios-secondary" aria-label="Opening the console" />
       </div>
     );
   }
 
+  const fieldCls = "w-full ios-card-bg rounded-xl px-[14px] py-[14px] text-[16px] outline-none placeholder:text-[var(--ios-tertiary)] focus:ring-2 focus:ring-[#FF5B00]";
+
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full overflow-y-auto admin-scroll bg-[#090A0F] p-4 selection:bg-[#FF5B00] selection:text-white">
+    <div className="ios-admin ios-auto min-h-screen min-h-[100dvh] w-full overflow-y-auto admin-scroll">
       <Head>
-        <title>DASHIT — Partner Sign In</title>
+        <title>DASHit Admin</title>
         {/* Staff console: never indexed, never surfaced in search results. */}
         <meta name="robots" content="noindex, nofollow, noarchive" />
       </Head>
-      <div className="min-h-full flex items-center justify-center py-6">
-        <div className="bg-[#12141A] border border-zinc-800 rounded-3xl shadow-2xl p-7 sm:p-8 max-w-sm w-full text-center space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-[#FF5B00]/25 flex items-center justify-center mx-auto text-[#FF5B00] shadow-inner">
-          <ShieldAlert className="w-7 h-7" />
+      <div className="max-w-md mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+60px)] pb-10 space-y-5">
+        <div className="space-y-1.5">
+          <h1 className="text-[28px] font-bold tracking-tight">DASHit Admin</h1>
+          <p className="text-[15px] ios-secondary">Sign in with the shop owner&apos;s account.</p>
         </div>
-        
-        <div>
-          <span className="text-[10.5px] font-black uppercase tracking-widest text-[#FF5B00] block mb-1">
-            Restricted Partner Portal
-          </span>
-          <h1 className="font-black text-xl text-white tracking-tight">Store Console</h1>
-          <p className="text-xs text-zinc-400 font-medium leading-relaxed mt-1">
-            Sign in with Google or administrator credentials to manage orders and inventory.
-          </p>
+
+        <form onSubmit={handleLoginSubmit} className="space-y-2.5">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setLoginError("");
+              setResetMessage("");
+            }}
+            placeholder="Email"
+            aria-label="Email"
+            className={fieldCls}
+            autoFocus
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setLoginError("");
+              setResetMessage("");
+            }}
+            placeholder="Password"
+            aria-label="Password"
+            className={fieldCls}
+            autoComplete="current-password"
+          />
+
+          {loginError && <p className="text-[13px] font-medium text-[#FF3B30] pt-1">{loginError}</p>}
+          {resetMessage && <p className="text-[13px] font-medium text-[#34C759] pt-1">{resetMessage}</p>}
+
+          <div className="pt-2.5">
+            <button
+              type="submit"
+              disabled={isLoading || isGoogleLoading}
+              className="w-full h-[50px] rounded-xl bg-[#FF9500] text-white text-[16px] font-bold flex items-center justify-center cursor-pointer active:opacity-80 disabled:opacity-60"
+            >
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Sign in"}
+            </button>
+          </div>
+        </form>
+
+        <button
+          type="button"
+          onClick={handleForgotPassword}
+          className="w-full text-[15px] font-semibold text-[#FF9500] cursor-pointer"
+        >
+          Set or reset the password
+        </button>
+
+        <div className="flex items-center gap-3 pt-1">
+          <span className="flex-1 border-t ios-hairline" />
+          <span className="text-[13px] ios-secondary">or</span>
+          <span className="flex-1 border-t ios-hairline" />
         </div>
 
         <button
           type="button"
           onClick={handleGoogleLogin}
           disabled={isLoading || isGoogleLoading}
-          className="w-full bg-white hover:bg-zinc-100 active:scale-[0.99] text-zinc-900 font-bold text-xs py-3 rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center space-x-2.5 disabled:opacity-50"
+          className="w-full h-[50px] rounded-xl ios-card-bg text-[16px] font-semibold flex items-center justify-center gap-2.5 cursor-pointer active:opacity-80 disabled:opacity-60"
         >
-          {isGoogleLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-zinc-900" />
-          ) : (
-            <GoogleMark />
-          )}
-          <span>Sign in with Google</span>
+          {isGoogleLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <GoogleMark />}
+          Sign in with Google
         </button>
-
-        <div className="relative flex items-center justify-center my-1">
-          <div className="border-t border-zinc-800 w-full" />
-          <span className="bg-[#12141A] px-2.5 text-[10px] uppercase font-bold text-zinc-500 absolute">
-            or with email
-          </span>
-        </div>
-
-        <form onSubmit={handleLoginSubmit} className="space-y-3.5 pt-1 text-left">
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-zinc-300 block">
-              Administrator Email
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setLoginError("");
-                  setResetMessage("");
-                }}
-                placeholder="admin@dashit.in"
-                className="w-full bg-[#181B24] border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FF5B00] focus:ring-1 focus:ring-[#FF5B00] transition-colors"
-                autoFocus
-                autoComplete="email"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold text-zinc-300 block">
-                Password
-              </label>
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                className="text-[10.5px] font-bold text-[#FF5B00] hover:underline cursor-pointer"
-              >
-                Set or Reset
-              </button>
-            </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setLoginError("");
-                  setResetMessage("");
-                }}
-                placeholder="••••••••"
-                className="w-full bg-[#181B24] border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FF5B00] focus:ring-1 focus:ring-[#FF5B00] transition-colors"
-                autoComplete="current-password"
-              />
-            </div>
-          </div>
-
-          {resetMessage && (
-            <p className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 py-2 px-3 rounded-lg text-center">
-              {resetMessage}
-            </p>
-          )}
-
-          {loginError && (
-            <p className="text-[11px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 py-2 px-3 rounded-lg text-center">
-              {loginError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isLoading || isGoogleLoading}
-            className="w-full bg-[#FF5B00] hover:bg-[#E04E00] text-white font-black text-xs py-3 rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
-          >
-            {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-            <span>{isLoading ? "Authenticating..." : "Access Command Console"}</span>
-          </button>
-        </form>
-
-        <div className="pt-2 border-t border-zinc-800 text-[10.5px] text-slate-500 flex items-center justify-between">
-          <span>Anantnag</span>
-          <span className="text-slate-400 font-mono">v1.2 Metis</span>
-        </div>
-        </div>
       </div>
     </div>
   );

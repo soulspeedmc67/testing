@@ -30,6 +30,7 @@ import RefreshWebsiteCard from "./RefreshWebsiteCard";
 import AppUpdateSettings from "./AppUpdateSettings";
 import WalletOrdersFix from "./WalletOrdersFix";
 import WalletGrantCard from "./WalletGrantCard";
+import { IOS, Section, Row, Toggle, Field, Chip, ChipRow } from "./ios";
 
 export default function StoreControlsView({
   isStoreOpen = true,
@@ -151,402 +152,140 @@ export default function StoreControlsView({
     }
   };
 
+  const delayTypes = [
+    { type: "rain", label: "Rain", defaultTitle: "Rain Advisory in Anantnag 🌧️", defaultMsg: "Deliveries may take 10-15 mins longer. Riders are driving safely!" },
+    { type: "snow", label: "Snow", defaultTitle: "Snow Advisory · Anantnag ❄️", defaultMsg: "Heavy snowfall in Anantnag. Extra buffer added to ensure rider safety on the road." },
+    { type: "surge", label: "Busy", defaultTitle: "High Demand Surge ⚡", defaultMsg: "Our dark store is experiencing peak volume. Orders are dispatching in batches." },
+  ];
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-12">
-      {/* 1. Store Operations Card */}
-      <div
-        className={`rounded-2xl border p-5 space-y-4 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
+    <div className="ios-settings space-y-7 max-w-2xl pb-12">
+      {/* Shop: open or closed */}
+      <Section
+        title="Shop"
+        footer={
+          isStoreOpen
+            ? "Customers can order right now. Turn it off to close the shop; you'll pick the reason customers see."
+            : `Customers see: “The store is closed right now. ${currentCloseReason || "Reopening shortly"}”`
+        }
       >
-        <div className="flex items-center space-x-2">
-          <Store className="w-5 h-5 text-[#FF5B00]" />
-          <h3 className="font-black text-sm text-slate-900 dark:text-white">
-            Store Operations
-          </h3>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-zinc-400">
-          Control live customer order acceptance for the Anantnag hub. When paused, customers see a store-closed notice with reopening estimates.
-        </p>
+        <Row label="Take orders now">
+          <Toggle checked={isStoreOpen} onChange={() => onToggleStoreClick && onToggleStoreClick()} label="Take orders now" />
+        </Row>
+      </Section>
 
-        {/* Neutral panel: the state is carried by one dot and a sentence, and the
-            button says what it will do rather than restating the state. */}
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-4">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center space-x-2">
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  isStoreOpen ? "bg-emerald-500" : "bg-rose-500"
-                }`}
-              />
-              <span className="font-semibold text-sm text-slate-900 dark:text-white">
-                {isStoreOpen ? "Store is open" : "Store is closed"}
-              </span>
+      {/* Delays: the notice on the home screen and at checkout */}
+      <Section
+        title="Delays"
+        footer="Busy, raining, or short of riders? This shows customers that orders may be delayed, and your reason, on the home screen and at checkout. It stays up until you turn it off and save."
+      >
+        <Row label="Tell customers orders may be delayed">
+          <Toggle checked={alertActive} onChange={setAlertActive} label="Tell customers orders may be delayed" />
+        </Row>
+        {alertActive && (
+          <>
+            <div className="ios-row px-4 py-2.5">
+              <p className="text-[13px] ios-secondary mb-1.5">Why the delay?</p>
+              <ChipRow>
+                {delayTypes.map((c) => (
+                  <Chip
+                    key={c.type}
+                    selected={alertType === c.type}
+                    onClick={() => {
+                      setAlertType(c.type);
+                      if (!alertTitle || alertTitle.includes("Advisory") || alertTitle.includes("Surge")) setAlertTitle(c.defaultTitle);
+                      if (!alertMessage || alertMessage.includes("Deliveries") || alertMessage.includes("buffer") || alertMessage.includes("peak volume")) setAlertMessage(c.defaultMsg);
+                    }}
+                  >
+                    {c.label}
+                  </Chip>
+                ))}
+              </ChipRow>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-400 pl-4">
-              {isStoreOpen
-                ? "Customers can place orders right now."
-                : `Customers see: "${currentCloseReason || 'Reopening shortly'}"`}
-            </p>
-          </div>
+            <div className="ios-row px-4 py-2.5">
+              <Field value={alertTitle} onChange={(e) => setAlertTitle(e.target.value)} placeholder="Headline" aria-label="Headline" />
+            </div>
+            <div className="ios-row px-4 py-2.5">
+              <Field value={alertMessage} onChange={(e) => setAlertMessage(e.target.value)} placeholder="What customers will read" aria-label="Message" />
+            </div>
+          </>
+        )}
+        <Row onClick={isSavingAlert ? undefined : handleSaveAlert}>
+          <span className="flex-1 text-[16px] font-semibold" style={{ color: IOS.brand }}>
+            {isSavingAlert ? "Saving…" : alertActive ? "Save the notice" : "Save (notice off)"}
+          </span>
+        </Row>
+      </Section>
 
-          <button
-            type="button"
-            onClick={onToggleStoreClick}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-              isStoreOpen
-                ? "border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-800"
-                : "bg-[#FF5B00] hover:bg-[#E04E00] text-white"
-            }`}
-          >
-            {isStoreOpen ? "Close store" : "Open store"}
-          </button>
-        </div>
-      </div>
+      {/* Where orders are delivered from */}
+      <StoreLocationSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
 
-      {/* 2. Audio Chime & Notifications Alert */}
-      <div
-        className={`rounded-2xl border p-5 space-y-4 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="flex items-center space-x-2">
-          <Volume2 className="w-5 h-5 text-amber-500" />
-          <h3 className="font-black text-sm text-slate-900 dark:text-white">
-            Audio Chime & Live Order Alerts
-          </h3>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-zinc-400">
-          A sound plays the moment a new order arrives, so pickers hear it straight away.
-        </p>
-
-        <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/50 bg-slate-50 dark:bg-zinc-800/40">
-          <div>
-            <span className="font-black text-xs text-slate-900 dark:text-white block">
-              Audio Chime Status: {soundEnabled ? "Active & Sounding" : "Muted"}
-            </span>
-            <span className="text-[11px] text-slate-400 font-medium">
-              Web Audio synthesizer chiming upon order placed
-            </span>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={onToggleSound}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                soundEnabled
-                  ? "bg-slate-200 dark:bg-zinc-700 text-slate-800 dark:text-zinc-100"
-                  : "bg-amber-500/20 text-amber-500 border-amber-500/30"
-              }`}
-            >
-              {soundEnabled ? "Mute Chime" : "Unmute Chime"}
-            </button>
-            <button
-              type="button"
-              onClick={onTestChime}
-              className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 px-3.5 py-1.5 rounded-xl text-xs font-black shadow-xs cursor-pointer transition-colors"
-            >
-              Test Chime
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* The extra charge for rain, snow or a rush: a switch, the amount and its name on the bill */}
-      <ExtraChargeSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
-
-      {/* Where orders are delivered from: the distance, time and area for every order follow it */}
-      <div className="col-span-full">
-        <StoreLocationSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
-      </div>
-
-      {/* Cash on delivery, the minimum order and the fees: every shop app follows them live */}
+      {/* Payment, orders and the delivery fee */}
       <ShopRulesSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
 
-      {/* Night delivery charge and the rider's petrol figures */}
+      {/* Extra delivery charge for rain, snow or a rush */}
+      <ExtraChargeSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
+
+      {/* Night delivery charge and the rider's petrol */}
       <DeliveryChargeSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
 
-      {/* The oldest iPhone app that may still order: older ones have to update first */}
+      {/* iPhone app updates */}
       <AppUpdateSettings storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
 
-      {/* One press makes every open website drop its saved copies and load fresh */}
-      {/* Add money to one customer's wallet */}
+      {/* Wallet */}
       <WalletGrantCard darkMode={darkMode} showToast={showToast} />
-
-      {/* One-time: orders placed while the wallet credit came off the bill */}
       <WalletOrdersFix darkMode={darkMode} />
 
+      {/* Refresh the website for everyone */}
       <RefreshWebsiteCard storeConfig={storeConfig} onSave={onSaveDeliverySettings} darkMode={darkMode} />
 
-      {/* 3. COD Fraud Prevention Blacklist */}
-      <div
-        className={`md:col-span-2 rounded-2xl border p-5 space-y-4 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="flex items-center space-x-2">
-          <ShieldAlert className="w-5 h-5 text-rose-500" />
-          <h3 className="font-black text-sm text-slate-900 dark:text-white">
-            COD Fraud Prevention Blacklist
-          </h3>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-zinc-400">
-          Prevent bogus orders or habitual COD delivery refusals. Customers with these phone numbers cannot choose Cash on Delivery at checkout.
-        </p>
+      {/* This website: the new-order sound */}
+      <Section title="Order sound" footer="A sound plays on this computer the moment a new order arrives.">
+        <Row label="Play a sound for new orders">
+          <Toggle checked={soundEnabled} onChange={() => onToggleSound && onToggleSound()} label="Play a sound for new orders" />
+        </Row>
+        <Row label="Test the sound" onClick={onTestChime}>
+          <span />
+        </Row>
+      </Section>
 
-        <form onSubmit={handleBlacklistSubmit} className="flex items-center space-x-2 max-w-md">
-          <input
+      {/* Numbers that may not pay cash on delivery */}
+      <Section
+        title="No cash on delivery for these numbers"
+        footer="Customers with these numbers can't choose cash on delivery at checkout, for repeat refusals or fake orders."
+      >
+        <form onSubmit={handleBlacklistSubmit} className="ios-row flex items-center gap-2 px-4 py-2">
+          <Field
             type="tel"
             maxLength={10}
-            placeholder="10-digit customer mobile number"
+            placeholder="10-digit mobile number"
             value={newBlacklistNumber}
             onChange={(e) => setNewBlacklistNumber(e.target.value.replace(/\D/g, ""))}
-            className={`flex-1 text-xs font-bold px-3 py-2 rounded-xl border outline-none ${
-              darkMode
-                ? "bg-[#1A1D26] border-zinc-700 text-white focus:border-rose-500"
-                : "bg-slate-50 border-slate-200 text-slate-900 focus:border-rose-500"
-            }`}
+            aria-label="Mobile number to block"
           />
-          <button
-            type="submit"
-            className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-black px-4 py-2 rounded-xl shadow-xs transition-colors cursor-pointer"
-          >
-            Block Phone
+          <button type="submit" className="text-[16px] font-semibold shrink-0 cursor-pointer" style={{ color: IOS.red }}>
+            Block
           </button>
         </form>
+        {codBlacklist.map((num) => (
+          <Row key={num} label={`+91 ${num}`}>
+            <button type="button" onClick={() => onRemoveBlacklist(num)} className="text-[15px] cursor-pointer" style={{ color: IOS.blue }}>
+              Remove
+            </button>
+          </Row>
+        ))}
+      </Section>
 
-        <div className="flex flex-wrap gap-2 pt-1">
-          {codBlacklist.length === 0 ? (
-            <span className="text-xs text-slate-400 italic">No numbers blacklisted</span>
-          ) : (
-            codBlacklist.map((num) => (
-              <span
-                key={num}
-                className="inline-flex items-center space-x-2 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-mono font-bold px-3 py-1 rounded-xl"
-              >
-                <span>+91 {num}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveBlacklist(num)}
-                  className="text-rose-400 hover:text-rose-600 font-black cursor-pointer"
-                  title="Remove from blacklist"
-                >
-                  ×
-                </button>
-              </span>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* 4. Weather & Surge Delivery Alert */}
-      <div
-        className={`md:col-span-2 rounded-2xl border p-5 space-y-4 transition-colors ${
-          darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-        }`}
+      {/* Starting over: permanent changes */}
+      <Section
+        title="Start over"
+        footer="For clearing test data before opening. These change the database for good and can't be undone."
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <CloudRain className="w-5 h-5 text-sky-500" />
-            <h3 className="font-black text-sm text-slate-900 dark:text-white">
-              Weather & Demand Surge Delivery Notice
-            </h3>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={alertActive}
-              onChange={(e) => setAlertActive(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-[#FF5B00]"></div>
-            <span className="ml-2.5 text-xs font-bold text-slate-700 dark:text-zinc-300">
-              {alertActive ? "Notice Active" : "Notice Paused"}
-            </span>
-          </label>
-        </div>
-
-        <p className="text-xs text-slate-500 dark:text-zinc-400">
-          Broadcast a real-time banner across the shop when adverse Kashmiri weather (heavy snow/rain) or peak surge creates delivery delays.
-        </p>
-
-        {alertActive && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-wrap gap-2">
-              <span className="text-xs font-bold text-slate-600 dark:text-zinc-400 self-center mr-1">Condition:</span>
-              {[
-                { type: "rain", label: "🌧️ Rain Alert", defaultTitle: "Rain Advisory in Anantnag 🌧️", defaultMsg: "Deliveries may take 10-15 mins longer. Riders are driving safely!" },
-                { type: "snow", label: "❄️ Snow Alert", defaultTitle: "Snow Advisory · Anantnag ❄️", defaultMsg: "Heavy snowfall in Anantnag. Extra buffer added to ensure rider safety on the road." },
-                { type: "surge", label: "⚡ High Demand Surge", defaultTitle: "High Demand Surge ⚡", defaultMsg: "Our dark store is experiencing peak volume. Orders are dispatching in batches." },
-              ].map((c) => (
-                <button
-                  key={c.type}
-                  type="button"
-                  onClick={() => {
-                    setAlertType(c.type);
-                    if (!alertTitle || alertTitle.includes("Advisory") || alertTitle.includes("Surge")) setAlertTitle(c.defaultTitle);
-                    if (!alertMessage || alertMessage.includes("Deliveries") || alertMessage.includes("buffer") || alertMessage.includes("peak volume")) setAlertMessage(c.defaultMsg);
-                  }}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all cursor-pointer ${
-                    alertType === c.type
-                      ? "bg-[#FF5B00]/10 border-[#FF5B00] text-[#FF5B00]"
-                      : "border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 mb-1">Notice Headline</label>
-                <input
-                  type="text"
-                  value={alertTitle}
-                  onChange={(e) => setAlertTitle(e.target.value)}
-                  placeholder="e.g. Snow Advisory · Anantnag ❄️"
-                  className={`w-full text-xs font-bold px-3 py-2 rounded-xl border outline-none ${
-                    darkMode
-                      ? "bg-[#1A1D26] border-zinc-700 text-white focus:border-[#FF5B00]"
-                      : "bg-slate-50 border-slate-200 text-slate-900 focus:border-[#FF5B00]"
-                  }`}
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 mb-1">Customer Message</label>
-                <input
-                  type="text"
-                  value={alertMessage}
-                  onChange={(e) => setAlertMessage(e.target.value)}
-                  placeholder="e.g. Extra 10m buffer added to protect riders."
-                  className={`w-full text-xs font-bold px-3 py-2 rounded-xl border outline-none ${
-                    darkMode
-                      ? "bg-[#1A1D26] border-zinc-700 text-white focus:border-[#FF5B00]"
-                      : "bg-slate-50 border-slate-200 text-slate-900 focus:border-[#FF5B00]"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={handleSaveAlert}
-            disabled={isSavingAlert}
-            className="inline-flex items-center gap-1.5 bg-[#FF5B00] hover:bg-[#E04E00] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
-          >
-            {isSavingAlert ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-            Save Delivery Notice
-          </button>
-        </div>
-      </div>
-
-      {/* 5. Pre-Launch Reset & Danger Zone */}
-      <div
-        className={`md:col-span-2 rounded-2xl border p-5 space-y-4 transition-colors ${
-          darkMode ? "bg-rose-950/20 border-rose-900/50" : "bg-rose-50/50 border-rose-200"
-        }`}
-      >
-        <div className="flex items-center space-x-2">
-          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-          <h3 className="font-black text-sm text-rose-700 dark:text-rose-300">
-            Launch Operations & Danger Zone
-          </h3>
-        </div>
-        <p className="text-xs text-slate-600 dark:text-zinc-300">
-          Clean testing records before opening the storefront to customer orders. These actions make permanent database modifications.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-          {/* Action 1: Clear All Test Orders */}
-          <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#161822] flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-rose-600 dark:text-rose-400 font-bold text-xs">
-                <Trash2 className="w-4 h-4" />
-                <span>Clear All Test Orders</span>
-              </div>
-              <p className="text-[11.5px] text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                Permanently wipes all historical test orders from Firestore and customer active order queues.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmClearOrders(true)}
-              className="w-full py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete All Test Orders
-            </button>
-          </div>
-
-          {/* Action 2: Reset All Stock to 0 */}
-          <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#161822] flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400 font-bold text-xs">
-                <RotateCcw className="w-4 h-4" />
-                <span>Reset All Stock to 0</span>
-              </div>
-              <p className="text-[11.5px] text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                Sets stock quantity to 0 and marks items Out of Stock across the product catalog without deleting items.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmResetStock(true)}
-              className="w-full py-2 px-3 rounded-lg border border-amber-600/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset All Stock to 0
-            </button>
-          </div>
-
-          {/* Action 3: Delete Entire Product Catalog */}
-          <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-[#161822] flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-rose-600 dark:text-rose-400 font-bold text-xs">
-                <PackageX className="w-4 h-4" />
-                <span>Delete Entire Product Catalog</span>
-              </div>
-              <p className="text-[11.5px] text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                Permanently deletes all products from Firestore and local catalogue caches. Completely removes everything (not just zeroing stock) so you can start a fresh piece.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmDeleteProducts(true)}
-              className="w-full py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <PackageX className="w-3.5 h-3.5" />
-              Delete Entire Catalog
-            </button>
-          </div>
-
-          {/* Action 4: Fresh Start: Wipe Store (Products & Orders) */}
-          <div className="p-4 rounded-xl border border-rose-400/80 dark:border-rose-700 bg-rose-50/30 dark:bg-rose-950/30 flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-rose-700 dark:text-rose-300 font-bold text-xs">
-                <Sparkles className="w-4 h-4 text-[#FF5B00]" />
-                <span>Fresh Start: Wipe Store</span>
-              </div>
-              <p className="text-[11.5px] text-slate-600 dark:text-zinc-300 mt-1.5 leading-relaxed">
-                Complete clean slate for opening tomorrow. Permanently removes all products/stock and wipes all orders in a single operation.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmWipeStore(true)}
-              className="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Wipe Products & Orders
-            </button>
-          </div>
-        </div>
-      </div>
+        <Row icon={Trash2} iconColor={IOS.red} label="Delete all orders" destructive onClick={() => setConfirmClearOrders(true)} />
+        <Row icon={RotateCcw} iconColor={IOS.orange} label="Set all stock to 0" onClick={() => setConfirmResetStock(true)} />
+        <Row icon={PackageX} iconColor={IOS.red} label="Delete every item" destructive onClick={() => setConfirmDeleteProducts(true)} />
+        <Row icon={Sparkles} iconColor={IOS.red} label="Delete every item and order" destructive onClick={() => setConfirmWipeStore(true)} />
+      </Section>
 
       {/* CONFIRMATION MODAL: Clear Orders */}
       {confirmClearOrders && (

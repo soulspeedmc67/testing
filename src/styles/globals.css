@@ -898,3 +898,69 @@ textarea:focus-visible,
 .ios-admin .ios-rows > .ios-row + .ios-row,
 .ios-admin .ios-rows > * + .ios-row { box-shadow: inset 16px 1px 0 0 var(--ios-card), inset 0 1px 0 0 var(--ios-separator); }
 .ios-admin .ios-row { color: var(--ios-label); }
+
+/* ---- Admin console: the iPhone look for the web-only cards ----------------
+   The console's pages were built with their own card, input and heading
+   styles. On screen (never in print, so packing slips and GST invoices are
+   unchanged) those take the iPhone admin's colours, corners and type: white
+   or dark grey cards with no shadow on the grey page, filled rounded inputs,
+   and sentence-weight text. Pages rebuilt from the iPhone screens use the
+   ios.jsx pieces and are unaffected. */
+@media screen {
+  .ios-admin.ios-admin main :is([class~="bg-white"], [class~="bg-[#14161E]"], [class~="bg-[#161822]"], [class~="bg-[#12141A]"], [class~="dark:bg-[#14161E]"], [class~="dark:bg-[#161822]"], [class~="dark:bg-zinc-900"]):where(.border, .rounded-2xl, .rounded-xl, .rounded-3xl),
+  .ios-admin .ios-admin-sheet :is([class~="bg-white"], [class~="bg-[#14161E]"], [class~="bg-[#161822]"]):where(.border, .rounded-2xl, .rounded-xl, .rounded-3xl) {
+    background-color: var(--ios-card) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--ios-label);
+  }
+  .ios-admin main :is(.rounded-2xl, .rounded-3xl) { border-radius: 12px !important; }
+  .ios-admin main :is([class~="bg-slate-50"], [class~="bg-slate-100"], [class~="bg-[#1A1D26]"], [class~="dark:bg-[#1A1D26]"], [class~="dark:bg-zinc-800"], [class~="dark:bg-zinc-800/40"], [class~="bg-[#0D0E12]"]) {
+    background-color: var(--ios-fill) !important;
+  }
+  .ios-admin main :is(.border-slate-100, .border-slate-200, .border-slate-300, [class~="border-slate-200/50"], [class~="border-slate-200/60"], [class~="border-slate-200/80"], .border-zinc-700, .border-zinc-800, [class~="dark:border-zinc-700"], [class~="dark:border-zinc-800"]) {
+    border-color: var(--ios-separator) !important;
+  }
+  .ios-admin main :is(.divide-slate-100, .divide-slate-200, .divide-zinc-800) > * + * { border-color: var(--ios-separator) !important; }
+  .ios-admin main .shadow-xs, .ios-admin main .shadow-sm, .ios-admin main .shadow-md { box-shadow: none !important; }
+
+  /* Type: iOS weights, no heavy black weight, label and secondary greys. */
+  .ios-admin main .font-black { font-weight: 700 !important; }
+  .ios-admin main :is(.text-slate-900, .text-slate-800, [class~="dark:text-white"], [class~="dark:text-zinc-100"], [class~="dark:text-zinc-200"]):not(button[class*="bg-["]):not([class*="text-white"]) { color: var(--ios-label) !important; }
+  .ios-admin main :is(.text-slate-400, .text-slate-500, .text-slate-600, [class~="dark:text-zinc-400"], [class~="dark:text-zinc-500"]) { color: var(--ios-secondary) !important; }
+  /* Small caps headings ("ORDER PROGRESS") read like iOS section headers. */
+  .ios-admin main :is(span, p, h2, h3, h4, label, div).uppercase.tracking-wider { letter-spacing: 0.02em !important; font-weight: 500 !important; color: var(--ios-secondary) !important; }
+  .ios-admin main h2.font-black, .ios-admin main h3.font-black { font-weight: 700 !important; letter-spacing: -0.01em; }
+
+  /* Inputs: filled, borderless, rounded, 16px so phones don't zoom. */
+  .ios-admin main :is(input[type="text"], input[type="number"], input[type="tel"], input[type="email"], input[type="search"], input[type="url"], input[type="date"], input[type="time"], input[type="datetime-local"], input:not([type]), textarea, select):not(.ios-keep) {
+    background-color: var(--ios-fill) !important;
+    border-color: transparent !important;
+    border-radius: 10px !important;
+    color: var(--ios-label) !important;
+    font-weight: 400 !important;
+  }
+  @media (max-width: 1023px) {
+    .ios-admin main :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]) { font-size: 16px !important; }
+  }
+  .ios-admin main :is(input, textarea, select):focus { box-shadow: 0 0 0 2px var(--ios-brand) !important; outline: none !important; }
+
+  /* Brand buttons keep the brand colour; gradients become flat as on iOS. */
+  .ios-admin main [class*="bg-gradient-to-r"][class*="from-[#FF5B00]"],
+  .ios-admin main [class*="bg-gradient-to-r"][class*="from-[#FF5E00]"] { background-image: none !important; background-color: var(--ios-brand) !important; }
+  .ios-admin main :is(button, a).rounded-xl, .ios-admin main :is(button, a).rounded-lg { border-radius: 10px !important; }
+}
+
+/* The sign-in follows the device's light or dark setting, like the iPhone app. */
+@media (prefers-color-scheme: dark) {
+  .ios-admin.ios-auto {
+    --ios-page: #000000;
+    --ios-card: #1C1C1E;
+    --ios-fill: rgba(118, 118, 128, 0.24);
+    --ios-label: #FFFFFF;
+    --ios-secondary: rgba(235, 235, 245, 0.6);
+    --ios-separator: rgba(84, 84, 88, 0.65);
+    --ios-tertiary: rgba(235, 235, 245, 0.3);
+    --ios-fill-strong: rgba(120, 120, 128, 0.32);
+  }
+}
