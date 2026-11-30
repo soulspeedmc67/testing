@@ -20,25 +20,26 @@ export default function VaulDrawer({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-slate-950/50 z-[60] backdrop-blur-xs transition-opacity duration-300 ease-out" />
+        <Drawer.Overlay className="fixed inset-0 bg-black/40 z-[60] transition-opacity duration-300 ease-out" />
         <Drawer.Content
-          className={`bg-white flex flex-col rounded-t-[32px] fixed bottom-0 left-0 right-0 z-[60] max-w-md mx-auto border-t border-slate-100 outline-none shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${maxHeight} dark:bg-surface-overlay dark:border-line-soft`}
+          className={`bg-surface flex flex-col rounded-t-[28px] fixed bottom-0 left-0 right-0 z-[60] max-w-md mx-auto outline-none shadow-[0_-8px_40px_rgba(0,0,0,0.18)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${maxHeight}`}
         >
           {/* Top handle pill */}
-          <div className="w-full pt-3 pb-1 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none">
-            <div className="w-12 h-1.5 shrink-0 rounded-full bg-slate-300" />
+          {/* The iOS grabber: 36 × 5, a third-strength grey. */}
+          <div className="w-full pt-[6px] pb-1 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none">
+            <div className="w-9 h-[5px] shrink-0 rounded-full bg-[rgba(127,127,127,0.4)]" />
           </div>
 
           <div className="p-5 flex-1 overflow-y-auto overscroll-contain">
             <div className="flex items-start justify-between">
               <div>
                 {title && (
-                  <Drawer.Title className="font-black text-base text-slate-900 tracking-tight dark:text-content">
+                  <Drawer.Title className="text-[17px] font-semibold text-content">
                     {title}
                   </Drawer.Title>
                 )}
                 {description && (
-                  <Drawer.Description className="text-xs text-slate-400 font-medium mb-3 dark:text-content-faint">
+                  <Drawer.Description className="text-[13px] text-content-muted mb-3">
                     {description}
                   </Drawer.Description>
                 )}
@@ -47,10 +48,10 @@ export default function VaulDrawer({
                 <Drawer.Close asChild>
                   <button
                     type="button"
-                    className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors -mr-1 -mt-1 active:scale-95 dark:bg-surface-muted dark:hover:bg-surface-muted"
+                    className="w-[30px] h-[30px] flex items-center justify-center rounded-full bg-[rgba(118,118,128,0.12)] text-content-muted -mr-1 -mt-1 dark:bg-[rgba(118,118,128,0.24)]"
                     aria-label="Close"
                   >
-                    <X className="w-4 h-4 stroke-[2.5]" />
+                    <X className="w-[14px] h-[14px] stroke-[3]" />
                   </button>
                 </Drawer.Close>
               )}
