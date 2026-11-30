@@ -77,6 +77,8 @@ await check("a riders manager can't turn a rider into a manager", () =>
   assertFails(updateDoc(doc(as("settingsMgr"), "staff", "rider1"), { role: "manager", permissions: ["orders"] })));
 await check("a riders manager can approve a rider", () =>
   assertSucceeds(updateDoc(doc(as("settingsMgr"), "staff", "rider1"), { active: true, name: "Rider One" })));
+await check("an orders manager can see the riders to give an order to", () => assertSucceeds(getDoc(doc(as("ordersOnly"), "staff", "rider1"))));
+await check("a stock manager can't see the riders", () => assertFails(getDoc(doc(as("stockOnly"), "staff", "rider1"))));
 await check("a manager can read their own staff document", () => assertSucceeds(getDoc(doc(as("stockOnly"), "staff", "stockOnly"))));
 await check("a manager can't read another manager's", () => assertFails(getDoc(doc(as("ordersOnly"), "staff", "stockOnly"))));
 

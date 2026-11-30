@@ -36,7 +36,9 @@ final class AdminSession: ObservableObject {
         state = .checking
         signedInEmail = user.email ?? ""
         partnerId = nil
-        if await Self.isOwner(user) {
+        if let access = await AdminAccess.load(for: user) {
+            // The owner, or a team member with the sections the owner gave them.
+            AdminDashboardViewModel.shared.apply(access)
             state = .owner
             // Listeners started before sign-in were refused; start them again.
             AdminDashboardViewModel.shared.restartListeners()
@@ -47,18 +49,6 @@ final class AdminSession: ObservableObject {
         } else {
             state = .notOwner
         }
-    }
-
-    /// staff/{uid} with role "admin", or the owner accounts the rules allow.
-    private static func isOwner(_ user: User) async -> Bool {
-        if let snapshot = try? await Firestore.firestore().collection("staff").document(user.uid).getDocument(),
-           let data = snapshot.data(),
-           (data["active"] as? Bool) != false,
-           (data["role"] as? String) == "admin" {
-            return true
-        }
-        let email = user.email?.lowercased() ?? ""
-        return email == "m4k3ditz@gmail.com" || email == "soulspeedmc67@gmail.com" || email == "kanyualeem416@gmail.com" || email == "mirmanal.mm@gmail.com"
     }
 
     /// partnerUsers/{uid} -> partners/{id}, both active; nil if he is not a partner or has been switched off.
@@ -152,8 +142,11 @@ struct DASHitAdminAppView: View {
                     if phase == .active { AdminDashboardViewModel.shared.reconnectOrders() }
                 }
                 .onAppear {
-                    Push.shared.requestPermission()
-                    Push.shared.register()
+                    // New-order alerts are for whoever handles orders (push/register.php checks too).
+                    if AdminDashboardViewModel.shared.access.can("orders") {
+                        Push.shared.requestPermission()
+                        Push.shared.register()
+                    }
                 }
         case .partner:
             if let id = session.partnerId {
@@ -182,7 +175,7 @@ struct AdminSignInView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("DASHit Admin")
                         .font(.system(size: 28, weight: .bold))
-                    Text("Sign in with the shop owner's account.")
+                    Text("Sign in with the account the shop owner gave you.")
                         .font(.system(size: 15))
                         .foregroundColor(.secondary)
                 }
@@ -190,7 +183,7 @@ struct AdminSignInView: View {
 
                 if session.state == .notOwner {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("This account isn't the shop owner's. Sign in with the owner account instead.")
+                        Text("This account can't open the admin. Ask the shop owner to add you under Team, or sign in with another account.")
                             .font(.system(size: 14))
                             .foregroundColor(.primary)
                         Button("Use a different account") { session.signOut() }

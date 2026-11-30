@@ -478,9 +478,10 @@ service cloud.firestore {
     // self-register on sign-up (waiting for the owner); updates and deletions
     // are admin-only.
     match /staff/{uid} {
-      // Riders' documents are also open to whoever manages riders.
+      // Riders' documents are also open to whoever manages riders or orders
+      // (an order is given to a rider).
       allow read: if isOwner(uid) || isAdmin()
-        || (can('riders') && resource.data.get('role', '') == 'driver');
+        || ((can('riders') || can('orders')) && resource.data.get('role', '') == 'driver');
       // A rider can sign up, but only as a driver waiting for approval: the
       // account is inactive, so it reads nothing (isStaff needs active == true)
       // until the owner turns it on, which only an admin can do.

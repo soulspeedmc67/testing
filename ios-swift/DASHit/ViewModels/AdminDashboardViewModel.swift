@@ -27,6 +27,7 @@ public enum AdminTab: String, CaseIterable, Identifiable {
     case storeControls = "Shop settings"
     case batchInward = "Add many at once"
     case importCSV = "Import CSV"
+    case team = "Team"
 
     /// The side list's headings, in order: running the day, the products,
     /// reaching customers, and the shop itself.
@@ -45,7 +46,7 @@ public enum AdminTab: String, CaseIterable, Identifiable {
         case .home, .orders, .riders: return .today
         case .inventory, .restock, .addProduct, .batchInward, .importCSV, .distributors: return .products
         case .notify, .cartReminders, .offers, .spotlight: return .customers
-        case .analytics, .itemsSold, .storeControls: return .shop
+        case .analytics, .itemsSold, .storeControls, .team: return .shop
         }
     }
 
@@ -68,6 +69,24 @@ public enum AdminTab: String, CaseIterable, Identifiable {
         case .storeControls: return "Open or close the shop, and set the fees and the extra charge for rain or a rush."
         case .batchInward: return "Got a delivery of stock? Add it for many items at once."
         case .importCSV: return "Add or update many items from a file."
+        case .team: return "Who else can open this admin, and what each of them can use."
+        }
+    }
+
+    /// Whether a team member with `access` may open this page (AdminAccess).
+    public func isAllowed(_ access: AdminAccess) -> Bool {
+        switch self {
+        case .home: return access.can("orders") || access.can("analytics")
+        case .orders: return access.can("orders")
+        case .riders: return access.can("riders")
+        case .inventory, .addProduct, .batchInward, .importCSV, .distributors: return access.can("stock")
+        case .restock: return access.can("restock")
+        case .analytics, .itemsSold: return access.can("analytics")
+        case .notify, .cartReminders: return access.can("notify")
+        case .offers: return access.can("offers")
+        case .spotlight: return access.can("spotlight")
+        case .storeControls: return access.can("settings")
+        case .team: return access.isFull
         }
     }
 
@@ -89,6 +108,7 @@ public enum AdminTab: String, CaseIterable, Identifiable {
         case .spotlight: return "crown.fill"
         case .batchInward: return "arrow.down.to.line.circle.fill"
         case .importCSV: return "doc.text.fill"
+        case .team: return "person.2.badge.gearshape.fill"
         }
     }
 }
@@ -129,6 +149,17 @@ public final class AdminDashboardViewModel: ObservableObject {
 
     // Active Navigation Tab
     @Published public var selectedTab: AdminTab = .home
+    /// What the signed-in account may use; set by AdminSession before the listeners start.
+    @Published public var access: AdminAccess = .full
+
+    /// The pages this account may open, in the side list's order.
+    public var allowedTabs: [AdminTab] { AdminTab.allCases.filter { $0.isAllowed(access) } }
+
+    /// Sets the account's access and moves off a page it may not open.
+    public func apply(_ access: AdminAccess) {
+        self.access = access
+        if !selectedTab.isAllowed(access), let first = allowedTabs.first { selectedTab = first }
+    }
 
     // Core Data Entities
     @Published public var products: [Product] = []
@@ -263,7 +294,8 @@ public final class AdminDashboardViewModel: ObservableObject {
             self.isLoading = false
         }
 
-        // 2. Distributors Realtime Listener
+        // 2. Distributors Realtime Listener (part of Stock; the rules refuse anyone else)
+        if access.can("stock") {
         distributorListener = db.collection("distributors").addSnapshotListener { [weak self] snapshot, error in
             guard let self = self, let docs = snapshot?.documents, error == nil else { return }
             let decoder = Firestore.Decoder()
@@ -278,6 +310,7 @@ public final class AdminDashboardViewModel: ObservableObject {
                 self.distributors = [Distributor.myself] + list
             }
         }
+        }
 
         // 3. Orders Realtime Listener
         // Only orders with a real date: Firestore sorts other types (old
@@ -288,6 +321,7 @@ public final class AdminDashboardViewModel: ObservableObject {
 
         // 4. Riders, live: the staff records with role "driver", the same ones the
         // website and the rider app use (drivers/ only holds their GPS).
+        if access.can("riders") || access.can("orders") {
         driverListener = db.collection("staff").whereField("role", isEqualTo: "driver")
             .addSnapshotListener { [weak self] snapshot, error in
                 guard let self, let docs = snapshot?.documents, error == nil else { return }
@@ -297,6 +331,7 @@ public final class AdminDashboardViewModel: ObservableObject {
                     self.drivers = list
                 }
             }
+        }
 
         // 5. Offers Realtime Listener
         // The list is exactly what is saved. It used to start from four
@@ -502,7 +537,8 @@ public final class AdminDashboardViewModel: ObservableObject {
                 }
 
                 Task { @MainActor in
-                    if !self.isFirstOrderFetch && self.audioChimeEnabled {
+                    // The new-order chime is for whoever handles orders.
+                    if !self.isFirstOrderFetch && self.audioChimeEnabled && self.access.can("orders") {
                         let newPlaced = list.first { order in
                             !self.knownOrderIds.contains(order.id) && order.status.stage == .placed
                         }

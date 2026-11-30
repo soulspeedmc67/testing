@@ -59,6 +59,8 @@ public struct AdminDashboardView: View {
         .onChange(of: vm.selectedTab) { _, tab in
             if sidebarSelection != tab { sidebarSelection = tab }
         }
+        // A team member may start somewhere other than Home (AdminDashboardViewModel.apply).
+        .onAppear { if sidebarSelection != vm.selectedTab { sidebarSelection = vm.selectedTab } }
         .confirmationDialog("Sign out of DASHit Admin?", isPresented: $isSignOutConfirmOpen, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { onSignOut?() }
             Button("Cancel", role: .cancel) {}
@@ -216,9 +218,10 @@ public struct AdminDashboardView: View {
             }
 
             // Grouped by job: today's work, the products, customers and offers, the shop.
-            ForEach(AdminTab.NavGroup.allCases) { group in
+            // Only the pages this account may open; a heading with none left is dropped.
+            ForEach(AdminTab.NavGroup.allCases.filter { g in vm.allowedTabs.contains { $0.group == g } }) { group in
                 Section(group.rawValue) {
-                    ForEach(AdminTab.allCases.filter { $0.group == group }) { tab in
+                    ForEach(vm.allowedTabs.filter { $0.group == group }) { tab in
                         NavigationLink(value: tab) {
                             sidebarRow(tab)
                         }
@@ -292,9 +295,16 @@ public struct AdminDashboardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Group {
+                if !tab.isAllowed(vm.access) {
+                    ContentUnavailableView(
+                        "You don't have access to this",
+                        systemImage: "lock.fill",
+                        description: Text("Ask the shop owner to turn it on for you under Team.")
+                    )
+                } else {
                 switch tab {
                 case .home:
-                    AdminHomeView(vm: vm, onOpenStoreSettings: { isStoreControlSheetOpen = true })
+                    AdminHomeView(vm: vm, onOpenStoreSettings: { if vm.access.can("settings") { isStoreControlSheetOpen = true } })
                 case .orders:
                     ordersTabContent
                 case .inventory:
@@ -309,6 +319,8 @@ public struct AdminDashboardView: View {
                     AdminSoldItemsPage()
                 case .restock:
                     AdminRestockView()
+                case .team:
+                    AdminTeamView()
                 case .notify:
                     AdminNotifyView()
                 case .cartReminders:
@@ -325,6 +337,7 @@ public struct AdminDashboardView: View {
                     batchInwardTabContent
                 case .importCSV:
                     AdminCSVImportView(vm: vm)
+                }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -344,6 +357,8 @@ public struct AdminDashboardView: View {
             }
             .accessibilityHint("Plays a sound when a new order comes in")
 
+            // Opening and closing the shop is Shop settings.
+            if vm.access.can("settings") {
             Button {
                 isStoreControlSheetOpen = true
             } label: {
@@ -360,6 +375,7 @@ public struct AdminDashboardView: View {
                 .background((vm.storeConfig.isOpen ? Color.green : Color.red).opacity(0.12), in: Capsule())
             }
             .accessibilityLabel(vm.storeConfig.isOpen ? "Shop is open. Change" : "Shop is closed. Change")
+            }
         }
     }
 
