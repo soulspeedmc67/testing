@@ -67,8 +67,25 @@ struct AdminTeamView: View {
             }
 
             if let members {
-                Section(members.isEmpty ? "Nobody else yet" : "People") {
-                    ForEach(members) { member in row(member) }
+                Section {
+                    ForEach(members) { member in
+                        if member.owner == true || member.uid == myUid {
+                            row(member)
+                        } else {
+                            // Their own page: a switch for each section, saved as it's flipped.
+                            NavigationLink {
+                                AdminTeamMemberPage(member: member) { await load() }
+                            } label: {
+                                row(member)
+                            }
+                        }
+                    }
+                } header: {
+                    Text(members.isEmpty ? "Nobody else yet" : "People")
+                } footer: {
+                    if !members.isEmpty {
+                        Text("Tap a person to change what they can use, switch them off or remove them.")
+                    }
                 }
             } else if isLoading {
                 Section { ProgressView().frame(maxWidth: .infinity) }
@@ -131,13 +148,6 @@ struct AdminTeamView: View {
                 .tint(.orange)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard !locked else { return }
-            editing = Draft(uid: member.uid, name: member.name, email: member.email, full: member.full, permissions: Set(member.permissions))
-        }
-        .accessibilityAddTraits(locked ? [] : .isButton)
-        .accessibilityHint(locked ? "" : "Change their access")
     }
 
     private func summary(_ member: Member) -> String {
@@ -329,5 +339,154 @@ enum AdminTeamAPI {
             throw NSError(domain: "DASHit", code: status, userInfo: [NSLocalizedDescriptionKey: reply.error ?? "Something went wrong. Please try again."])
         }
         return reply
+    }
+}
+
+
+/// One team member: a switch for each section, saved the moment it's flipped,
+/// plus switching them off and removing them.
+private struct AdminTeamMemberPage: View {
+    let onChanged: () async -> Void
+    private let uid: String
+    private let email: String
+    private let name: String
+    @State private var full: Bool
+    @State private var permissions: Set<String>
+    @State private var active: Bool
+    @State private var isSaving = false
+    @State private var error: String?
+    @State private var saved: String?
+    @State private var isRemoveConfirmOpen = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(member: AdminTeamView.Member, onChanged: @escaping () async -> Void) {
+        self.onChanged = onChanged
+        uid = member.uid
+        email = member.email
+        name = member.name.isEmpty ? member.email : member.name
+        _full = State(initialValue: member.full)
+        _permissions = State(initialValue: Set(member.permissions))
+        _active = State(initialValue: member.active)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Email", value: email)
+                Toggle("Can sign in", isOn: Binding(get: { active }, set: { on in
+                    active = on
+                    Task { await save(["active": on]) { active = !on } }
+                }))
+                .tint(.green)
+            } footer: {
+                Text(active ? "Switch off to block them for now without removing them." : "Switched off: they can't open the admin until you switch them back on.")
+            }
+
+            Section {
+                Toggle(isOn: Binding(get: { full }, set: { on in
+                    let before = (full, permissions)
+                    full = on
+                    if on { permissions = Set(AdminAccess.sections.map(\.id)) }
+                    Task { await saveAccess { full = before.0; permissions = before.1 } }
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Full access").font(.system(size: 16, weight: .semibold))
+                        Text("Everything, including adding and removing people.")
+                            .font(.system(size: 13))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .tint(AdminStyle.brand)
+            }
+
+            if !full {
+                Section {
+                    ForEach(AdminAccess.sections, id: \.id) { section in
+                        Toggle(isOn: Binding(
+                            get: { permissions.contains(section.id) },
+                            set: { on in
+                                if !on && permissions == [section.id] {
+                                    error = "Leave at least one section on, or switch them off instead."
+                                    return
+                                }
+                                let before = permissions
+                                if on { permissions.insert(section.id) } else { permissions.remove(section.id) }
+                                Task { await saveAccess { permissions = before } }
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(section.label).font(.system(size: 16, weight: .semibold))
+                                Text(section.note)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .tint(AdminStyle.brand)
+                    }
+                } header: {
+                    Text("What they can use")
+                } footer: {
+                    Text("Changes save as you flip them. They see them the next time they open the admin.")
+                }
+            }
+
+            if let error {
+                Section { Text(error).foregroundColor(.red) }
+            } else if let saved {
+                Section { Label(saved, systemImage: "checkmark.circle.fill").foregroundColor(.green) }
+            }
+
+            Section {
+                Button("Remove from the team", role: .destructive) { isRemoveConfirmOpen = true }
+            }
+        }
+        .disabled(isSaving)
+        .navigationTitle(name)
+        .toolbar {
+            if isSaving {
+                ToolbarItem(placement: .topBarTrailing) { ProgressView() }
+            }
+        }
+        .confirmationDialog("Remove \(name)?", isPresented: $isRemoveConfirmOpen, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { Task { await remove() } }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("They won't be able to open the admin any more. Their sign-in account stays, so you can add them again later.")
+        }
+    }
+
+    private func saveAccess(undo: @escaping () -> Void) async {
+        let list = AdminAccess.sections.map(\.id).filter { permissions.contains($0) }
+        await save(["full": full, "permissions": list], undo: undo)
+    }
+
+    /// Saves `patch` to the server; if it's refused, `undo` puts the switch back.
+    private func save(_ patch: [String: Any], undo: @escaping () -> Void) async {
+        isSaving = true
+        defer { isSaving = false }
+        var body = patch
+        body["uid"] = uid
+        do {
+            _ = try await AdminTeamAPI.call("update", body)
+            error = nil
+            saved = "Saved"
+            await onChanged()
+        } catch {
+            undo()
+            saved = nil
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func remove() async {
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            _ = try await AdminTeamAPI.call("remove", ["uid": uid])
+            await onChanged()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }

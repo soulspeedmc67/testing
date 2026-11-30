@@ -100,6 +100,35 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
     }
   };
 
+  /* Changes one person's access straight from the list: shown at once, saved
+     to the server, put back if it refuses (say, the last section turned off). */
+  const [savingUid, setSavingUid] = useState(null);
+  const changeAccess = async (m, patch) => {
+    const next = { ...m, ...patch };
+    if (!next.full && next.permissions.length === 0) {
+      setError(`${m.name || m.email} needs at least one section. Switch them off instead to block everything.`);
+      return;
+    }
+    setError("");
+    setSavingUid(m.uid);
+    setMembers((list) => list.map((x) => (x.uid === m.uid ? next : x)));
+    try {
+      await callTeam("update", { uid: m.uid, full: next.full, permissions: next.permissions });
+      showToast?.(`${m.name || m.email}'s access saved`);
+    } catch (e) {
+      setMembers((list) => list.map((x) => (x.uid === m.uid ? m : x)));
+      setError(e.message);
+    } finally {
+      setSavingUid(null);
+    }
+  };
+  const toggleMemberSection = (m, id) =>
+    changeAccess(m, {
+      permissions: m.permissions.includes(id)
+        ? m.permissions.filter((x) => x !== id)
+        : SECTIONS.map((s) => s.id).filter((x) => x === id || m.permissions.includes(x)),
+    });
+
   const setActive = async (m, active) => {
     try {
       await callTeam("update", { uid: m.uid, active });
@@ -146,7 +175,7 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
           </div>
           <div className="min-w-0">
             <h2 className={`font-black text-base ${strong}`}>Team</h2>
-            <p className={`text-xs ${muted}`}>People who can open this admin, and what each of them can use.</p>
+            <p className={`text-xs ${muted}`}>People who can open this admin. Tap a section under a person to give or take it away; it saves at once.</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -180,7 +209,7 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
           {members.map((m) => {
             const locked = m.owner || m.uid === currentUid;
             return (
-              <li key={m.uid} className={`rounded-2xl border p-4 flex flex-wrap sm:flex-nowrap items-center gap-3 ${card} ${m.active ? "" : "opacity-60"}`}>
+              <li key={m.uid} className={`rounded-2xl border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3 ${card}`}>
                 <div className="w-10 h-10 rounded-full bg-[#061838] text-white flex items-center justify-center text-sm font-black shrink-0">
                   {(m.name || m.email || "?").slice(0, 1).toUpperCase()}
                 </div>
@@ -190,6 +219,53 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
                     {m.uid === currentUid && <span className={`ml-1.5 text-[11px] font-semibold ${muted}`}>(you)</span>}
                   </p>
                   <p className={`text-[11px] font-semibold ${muted}`}>{m.email}</p>
+                  {!locked ? (
+                    /* Editable right here: tap a section to give or take it away. */
+                    <div className="mt-2 space-y-2">
+                      {!m.active && (
+                        <span className="inline-block px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10.5px] font-black">Switched off</span>
+                      )}
+                      <label className={`flex items-center gap-2 text-xs font-black cursor-pointer ${strong}`}>
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 accent-[#FF5B00]"
+                          checked={m.full}
+                          disabled={savingUid === m.uid}
+                          onChange={(e) => changeAccess(m, { full: e.target.checked, permissions: e.target.checked ? SECTIONS.map((s) => s.id) : m.permissions })}
+                        />
+                        Full access <span className={`font-semibold ${muted}`}>(everything, including Team)</span>
+                      </label>
+                      {!m.full && (
+                        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`What ${m.name || m.email} can use`}>
+                          {SECTIONS.map((sec) => {
+                            const on = m.permissions.includes(sec.id);
+                            return (
+                              <button
+                                key={sec.id}
+                                type="button"
+                                role="switch"
+                                aria-checked={on}
+                                title={sec.note}
+                                disabled={savingUid === m.uid}
+                                onClick={() => toggleMemberSection(m, sec.id)}
+                                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                                  on
+                                    ? "bg-[#FF5B00] border-[#FF5B00] text-white"
+                                    : darkMode
+                                      ? "border-zinc-700 text-zinc-400 hover:bg-zinc-800"
+                                      : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                                }`}
+                              >
+                                {on ? "✓ " : ""}
+                                {sec.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {savingUid === m.uid && <p className={`text-[11px] font-semibold ${muted}`}>Saving…</p>}
+                    </div>
+                  ) : (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {!m.active && (
                       <span className="px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10.5px] font-black">Switched off</span>
@@ -206,6 +282,7 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
                       ))
                     )}
                   </div>
+                  )}
                 </div>
                 {!locked && (
                   <div className="flex items-center gap-2">
@@ -219,10 +296,10 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
                     <button
                       type="button"
                       onClick={() => openEdit(m)}
-                      aria-label={`Change ${m.name}'s access`}
+                      aria-label={`Change ${m.name}'s name`}
                       className={`px-3 py-2 rounded-xl border text-xs font-black cursor-pointer inline-flex items-center gap-1 ${ghost}`}
                     >
-                      <Pencil className="w-3.5 h-3.5" /> Access
+                      <Pencil className="w-3.5 h-3.5" /> Edit
                     </button>
                     <button
                       type="button"
