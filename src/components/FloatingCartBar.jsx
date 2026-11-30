@@ -152,18 +152,18 @@ export default function FloatingCartBar() {
         role="button"
         tabIndex={0}
         aria-label={`View cart: ${itemCount} ${itemCount === 1 ? "item" : "items"}, ₹${subtotal}${toMinimum > 0 ? `. Add ₹${toMinimum} more to order` : ""}`}
-        className="pointer-events-auto bg-[#FF5B00] hover:bg-[#E04E00] text-white rounded-full pl-2 pr-4 py-2 shadow-[0_12px_32px_-6px_rgba(255,91,0,0.55),0_4px_12px_rgba(0,0,0,0.15)] border border-white/25 flex items-center gap-3 min-w-[240px] transition-all active:scale-[0.97] cursor-pointer select-none"
+        className="pointer-events-auto bg-[#FF5B00] text-white rounded-full p-2 shadow-[0_8px_36px_rgba(0,0,0,0.4)] flex items-center gap-3 min-w-[240px] transition-transform duration-200 active:scale-[0.97] cursor-pointer select-none"
       >
         {/* The last few things added, as small white packshots */}
-        <div className="flex items-center -space-x-2 shrink-0">
+        <div className="flex items-center -space-x-3 shrink-0">
           {items.slice(-3).reverse().map((item, idx) => (
             <div
               key={item.id || idx}
-              className="w-9 h-9 rounded-lg bg-white ring-2 ring-[#FF5B00] overflow-hidden flex items-center justify-center shrink-0"
+              className="w-[38px] h-[38px] rounded-full bg-white ring-[2.5px] ring-[#FF5B00] ring-inset overflow-hidden flex items-center justify-center shrink-0"
               style={{ zIndex: 10 - idx }}
             >
               {item.image || item.img ? (
-                <img src={productImageUrl(item.image || item.img)} alt="" className="w-full h-full object-contain p-0.5" />
+                <img src={productImageUrl(item.image || item.img)} alt="" className="w-full h-full object-cover" />
               ) : (
                 <ShoppingBag className="w-4 h-4 text-[#FF5B00]" />
               )}
@@ -172,14 +172,16 @@ export default function FloatingCartBar() {
         </div>
 
         <div className="grow text-left leading-tight">
-          <span className="block text-[15px] font-bold">View cart</span>
-          <span className="block text-[12px] font-medium text-white/85 tabular-nums">
+          <span className="block text-[16px] font-bold">View cart</span>
+          <span className="block text-[12px] font-medium text-white/[0.88] tabular-nums">
             <AnimatedCounter value={itemCount} /> {itemCount === 1 ? "item" : "items"} · ₹{subtotal}
             {toMinimum > 0 && <> · ₹{toMinimum} more to order</>}
           </span>
         </div>
 
-        <ChevronRight className="w-5 h-5 shrink-0" />
+        <span className="w-9 h-9 ml-1.5 rounded-full bg-black/[0.16] flex items-center justify-center shrink-0">
+          <ChevronRight className="w-[15px] h-[15px]" strokeWidth={3} />
+        </span>
       </div>
     </motion.div>
   );

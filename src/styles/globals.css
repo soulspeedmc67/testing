@@ -34,11 +34,11 @@
   --header-safe-pt: calc(env(safe-area-inset-top, 0px) + 12px);
 
   /* Surfaces, from the page backwards to the frontmost sheet. */
-  --surface: #FFFFFF;          /* the page ground */
-  --surface-sunken: #F7F8FA;   /* wells and inset lists that recede */
+  --surface: #F5F6F8;          /* the page ground (iPhone app: surface) */
+  --surface-sunken: #ECEEF2;   /* wells and inset lists that recede */
   --surface-raised: #FFFFFF;   /* cards and rows sitting on the page */
   --surface-overlay: #FFFFFF;  /* bottom sheets, modals, the floating dock */
-  --surface-muted: #F1F5F9;    /* chips, steppers, quiet fills */
+  --surface-muted: #F0F2F5;    /* chips, steppers, quiet fills */
 
   /* Text, from loudest to quietest. */
   --content: #0F172A;
@@ -49,9 +49,9 @@
 
   /* Hairlines. `line` is the default rule; `soft` barely separates, `strong`
      is for controls that need a visible edge. */
-  --line: #E2E8F0;
-  --line-soft: #F1F5F9;
-  --line-strong: #CBD5E1;
+  --line: #E4E7EC;
+  --line-soft: #EEF0F3;
+  --line-strong: #D0D5DD;
 
   /* Accent used for text and icons. Held separate from --brand-orange because
      the fill colour and the legible-text colour diverge in dark mode. */
@@ -71,11 +71,11 @@
      `bg-surface-raised/80` compiles to `rgb(var(--surface-raised-rgb) / 0.8)`.
      Both forms are kept because plain CSS in this file reads better with the
      hex form. They must be edited in pairs. */
-  --surface-rgb: 255 255 255;
-  --surface-sunken-rgb: 247 248 250;
+  --surface-rgb: 245 246 248;
+  --surface-sunken-rgb: 236 238 242;
   --surface-raised-rgb: 255 255 255;
   --surface-overlay-rgb: 255 255 255;
-  --surface-muted-rgb: 241 245 249;
+  --surface-muted-rgb: 240 242 245;
 
   --content-rgb: 15 23 42;
   --content-secondary-rgb: 71 85 105;
@@ -83,9 +83,9 @@
   --content-faint-rgb: 148 163 184;
   --content-inverse-rgb: 255 255 255;
 
-  --line-rgb: 226 232 240;
-  --line-soft-rgb: 241 245 249;
-  --line-strong-rgb: 203 213 225;
+  --line-rgb: 228 231 236;
+  --line-soft-rgb: 238 240 243;
+  --line-strong-rgb: 208 213 221;
 
   --accent-rgb: 255 91 0;
   --accent-contrast-rgb: 255 255 255;
@@ -985,3 +985,27 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Filter chips: white on the grey page, grey inside a white card (as iOS). */
 .ios-admin .ios-chip { background: var(--ios-card); }
 .ios-admin :is(.ios-card-bg, .ios-rows) .ios-chip { background: var(--ios-fill); }
+
+/* ---- The iPhone app's card (Surfaces.swift dashitCard) --------------------
+   A raised fill with a 1px edge that runs from a highlight at the top to the
+   hairline at the bottom, in light and dark. */
+.ios-card {
+  background:
+    linear-gradient(var(--surface-raised), var(--surface-raised)) padding-box,
+    linear-gradient(to bottom, var(--edge-highlight, #E4E7EC), var(--line)) border-box;
+  border: 1px solid transparent;
+}
+.dark .ios-card { --edge-highlight: rgba(255, 255, 255, 0.09); }
+
+/* The iPhone app's tab bar: ultra-thin material over the page, a top-lit
+   hairline and a soft floating shadow. */
+.ios-tabbar {
+  background:
+    linear-gradient(rgb(var(--surface-overlay-rgb) / 0.62), rgb(var(--surface-overlay-rgb) / 0.62)) padding-box,
+    linear-gradient(to bottom, var(--edge-highlight, #E4E7EC), var(--line)) border-box;
+  border: 1px solid transparent;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 10px 44px rgb(15 23 42 / 0.12);
+}
+.dark .ios-tabbar { --edge-highlight: rgba(255, 255, 255, 0.09); box-shadow: 0 10px 44px rgb(0 0 0 / 0.55); }

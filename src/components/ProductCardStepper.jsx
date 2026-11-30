@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { SPRING_IOS, SPRING_IOS_SNAPPY } from "../lib/motion";
 import { Plus, Minus } from "lucide-react";
 import { triggerFlyToCart } from "./FlyingBadgeOverlay";
 import { hapticMedium, hapticLight, hapticHeavy } from "../lib/haptics";
@@ -122,7 +123,7 @@ export default function ProductCardStepper({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`relative ${className.includes("h-") ? "" : "h-8"} w-full shrink-0 overflow-hidden rounded-xl select-none ${className}`}
+      className={`relative ${className.includes("h-") ? "" : "h-8"} w-full shrink-0 overflow-visible rounded-[9px] select-none ${className}`}
     >
       <AnimatePresence initial={false}>
         {displayQty === 0 ? (
@@ -131,11 +132,10 @@ export default function ProductCardStepper({
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            whileTap={{ scale: 0.94 }}
-            whileHover={{ scale: 1.02 }}
-            transition={{ duration: 0.15 }}
+            whileTap={{ scale: 0.92 }}
+            transition={SPRING_IOS}
             onClick={handleAdd}
-            className="absolute inset-0 w-full h-full bg-white hover:bg-slate-50 text-[#061838] border-[1.5px] border-[#061838] font-black text-[11px] rounded-xl flex flex-col items-center justify-center shadow-xs uppercase tracking-wider transition-colors py-0.5 dark:bg-surface-raised dark:hover:bg-surface-muted dark:text-content dark:border-line-strong"
+            className="absolute inset-0 w-full h-full bg-surface text-accent border-[1.2px] border-[#FF5B00] font-extrabold text-[13px] rounded-[9px] flex flex-col items-center justify-center cursor-pointer leading-none"
           >
 
             <span className="leading-tight">ADD</span>
@@ -151,14 +151,14 @@ export default function ProductCardStepper({
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.15 }}
+            transition={SPRING_IOS}
             onClick={(e) => e.stopPropagation()}
-            className="absolute inset-0 w-full h-full bg-[#061838] text-white rounded-xl flex items-center justify-between px-1.5 shadow-sm dark:bg-[#FF5B00]"
+            className="absolute inset-0 w-full h-full bg-[#FF5B00] text-white rounded-[9px] flex items-center justify-between"
           >
             <motion.button
               type="button"
-              whileTap={{ scale: 0.75 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20 }}
+              whileTap={{ scale: 0.78 }}
+              transition={SPRING_IOS_SNAPPY}
               onClick={handleMinus}
               aria-label={`Remove one ${product?.name || "item"}`}
               /* The pill keeps its compact size — grid density depends on it —
@@ -166,32 +166,32 @@ export default function ProductCardStepper({
                  control the whole catalogue is operated with is not a 24px
                  target. It stops short of the quantity label, so a stray tap
                  cannot hit the opposite button. */
-              className="relative w-6 h-6 rounded-lg hover:bg-slate-800 dark:hover:bg-black/20 transition-colors flex items-center justify-center active:bg-slate-900 dark:active:bg-black/30 before:absolute before:-inset-2 before:content-['']"
+              className="relative w-6 h-full flex items-center justify-center cursor-pointer before:absolute before:-inset-y-2 before:-left-2 before:right-0"
             >
-              <Minus className="w-3.5 h-3.5 stroke-[3]" />
+              <Minus className="w-3 h-3 stroke-[3.5]" />
             </motion.button>
 
             <motion.span
               key={`qty-${displayQty}`}
-              initial={{ scale: 1.3, y: -2 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20 }}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_IOS}
               aria-live="polite"
               aria-label={`Quantity ${displayQty}`}
-              className="font-mono font-black text-xs px-1 select-none text-center min-w-[14px]"
+              className="font-extrabold text-[13px] tabular-nums select-none text-center flex-1"
             >
               {displayQty}
             </motion.span>
 
             <motion.button
               type="button"
-              whileTap={{ scale: 0.75 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20 }}
+              whileTap={{ scale: 0.78 }}
+              transition={SPRING_IOS_SNAPPY}
               onClick={handlePlus}
               aria-label={`Add one more ${product?.name || "item"}`}
-              className="relative w-6 h-6 rounded-lg hover:bg-slate-800 dark:hover:bg-black/20 transition-colors flex items-center justify-center active:bg-slate-900 dark:active:bg-black/30 before:absolute before:-inset-2 before:content-['']"
+              className="relative w-6 h-full flex items-center justify-center cursor-pointer before:absolute before:-inset-y-2 before:-right-2 before:left-0"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+              <Plus className="w-3 h-3 stroke-[3.5]" />
             </motion.button>
           </motion.div>
         )}

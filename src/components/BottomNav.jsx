@@ -4,13 +4,16 @@ import { motion } from "framer-motion";
 import { Home, ShoppingBag, LayoutGrid, User } from "lucide-react";
 import { useScrollChrome } from "../context/ScrollChromeContext";
 import { hapticLight } from "../lib/haptics";
+import { SPRING_IOS, SPRING_IOS_SNAPPY } from "../lib/motion";
 
 const STOREFRONT_TABS = ["/shop", "/orders", "/categories"];
 
+/* The iPhone app's tabs, in its order (CustomTabBar.swift): Home, Order
+   Again (the orders list) and Categories. */
 const NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home, path: "/shop" },
+  { id: "orders", label: "Order Again", icon: ShoppingBag, path: "/orders" },
   { id: "categories", label: "Categories", icon: LayoutGrid, path: "/categories" },
-  { id: "orders", label: "Orders", icon: ShoppingBag, path: "/orders" },
 ];
 
 export default function BottomNav({ forceHide = false }) {
@@ -121,27 +124,19 @@ export default function BottomNav({ forceHide = false }) {
     }
   }, [currentPath]);
 
+  /* A floating frosted capsule, as on the iPhone: the selected tab sits on a
+     soft orange pill that glides between tabs with the app's spring. */
   return (
     <motion.div
       initial={false}
-      animate={{
-        y: shouldHide ? 110 : 0,
-        opacity: shouldHide ? 0 : 1,
-      }}
-      transition={{
-        duration: 0.45,
-        ease: [0.16, 1, 0.3, 1],
-      }}
+      animate={{ y: shouldHide ? 110 : 0, opacity: shouldHide ? 0 : 1 }}
+      transition={SPRING_IOS}
       aria-hidden={shouldHide}
-      className="fixed left-0 right-0 z-50 md:hidden flex justify-center px-4 pointer-events-none"
-      style={{
-        bottom: "max(12px, calc(8px + env(safe-area-inset-bottom, 8px)))",
-      }}
+      className="fixed left-0 right-0 z-50 md:hidden flex justify-center px-6 pointer-events-none"
+      style={{ bottom: "calc(4px + env(safe-area-inset-bottom, 8px))" }}
     >
       <nav
-        className={`relative ${
-          isTrackerActive ? "max-w-[245px]" : "max-w-[288px]"
-        } w-full mx-auto h-[52px] bg-white border border-slate-200/80 rounded-full px-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)] grid grid-cols-3 items-center select-none dark:bg-[#1C1F2A] dark:border-slate-700/60 transition-all duration-300 ${
+        className={`ios-tabbar relative ${isTrackerActive ? "max-w-[260px]" : "max-w-[312px]"} w-full mx-auto h-[62px] rounded-full p-1.5 flex items-stretch gap-0.5 select-none ${
           shouldHide ? "pointer-events-none" : "pointer-events-auto"
         }`}
       >
@@ -149,76 +144,42 @@ export default function BottomNav({ forceHide = false }) {
           const Icon = item.icon;
           const isActive = currentPath === item.path || (item.id === "home" && (currentPath === "/shop" || currentPath === "/"));
           const tick = animTick[item.id] || 0;
-
           return (
             <motion.button
               key={item.id}
               type="button"
-              whileTap={{ scale: 0.86 }}
-              whileHover={{ scale: 1.03 }}
-              transition={{ type: "spring", stiffness: 450, damping: 24 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_IOS_SNAPPY}
               onClick={() => {
+                if (isActive) return;
                 hapticLight();
                 triggerIconAnimation(item.id);
-                if (currentPath !== item.path) {
-                  router.push(item.path);
-                }
+                router.push(item.path);
               }}
-              className={`relative flex flex-col items-center justify-center w-full py-1 rounded-full cursor-pointer touch-manipulation select-none ${
-                isActive ? "text-[#061838] dark:text-[#FF5B00]" : "text-slate-400 hover:text-slate-600 dark:text-content-secondary dark:hover:text-white"
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
+              className={`relative flex-1 flex flex-col items-center justify-center gap-[3px] rounded-full cursor-pointer touch-manipulation ${
+                isActive ? "text-accent" : "text-content-secondary"
               }`}
             >
-              <motion.div
+              {isActive && (
+                <motion.span layoutId="ios-tab-selection" className="absolute inset-0 rounded-full bg-[#FF5B00]/[0.13]" transition={SPRING_IOS} />
+              )}
+              <motion.span
                 key={`${item.id}-${tick}`}
-                className="flex items-center justify-center relative"
-                animate={
-                  tick > 0
-                    ? item.id === "orders"
-                      ? { scale: [1, 1.25, 0.92, 1], rotate: [0, -10, 10, 0] }
-                      : item.id === "categories"
-                      ? { scale: [1, 1.28, 0.92, 1], rotate: [0, -16, 16, -6, 0] }
-                      : { scale: [1, 1.3, 0.9, 1.08, 1], y: [0, -5, 2, 0] }
-                    : { scale: 1, y: 0, rotate: 0 }
-                }
-                transition={
-                  item.id === "orders"
-                    ? { duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }
-                    : { duration: 0.48, ease: "easeOut" }
-                }
+                className="relative flex items-center justify-center h-6"
+                animate={tick > 0 ? { y: [0, -5, 0], scale: [1, 1.12, 1] } : { y: 0, scale: 1 }}
+                transition={{ duration: 0.42, ease: [0.34, 1.56, 0.64, 1] }}
               >
-                <Icon
-                  className={`w-[19px] h-[19px] transition-colors duration-250 ${
-                    isActive ? "stroke-[2.4] text-[#061838] dark:text-[#FF5B00]" : "stroke-[1.9] text-slate-400 dark:text-content-secondary"
-                  }`}
-                />
+                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.3 : 1.6} fill={isActive ? "currentColor" : "none"} fillOpacity={isActive ? 0.18 : 0} />
                 {item.id === "orders" && hasActiveOrder && (
-                  <span className="absolute -top-1 -right-1.5 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF5B00]"></span>
+                  <span className="absolute -top-0.5 -right-1.5 flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF5B00]" />
                   </span>
                 )}
-              </motion.div>
-
-              <span
-                className={`text-[9.5px] mt-0.5 tracking-tight whitespace-nowrap transition-colors duration-250 ${
-                  isActive ? "font-extrabold text-[#061838] dark:text-[#FF5B00]" : "font-medium text-slate-500 dark:text-content-secondary"
-                }`}
-              >
-                {item.label}
-              </span>
-
-              {/* Active Indicator Dot */}
-              {isActive && (
-                <motion.span
-                  layoutId="activeTabIndicator"
-                  className="w-1 h-1 rounded-full bg-[#FF5B00] mt-0.5 shadow-[0_1px_4px_rgba(255,91,0,0.4)]"
-                  transition={{
-                    type: "spring",
-                    stiffness: 380,
-                    damping: 26,
-                  }}
-                />
-              )}
+              </motion.span>
+              <span className={`relative text-[10.5px] leading-none whitespace-nowrap ${isActive ? "font-semibold" : "font-normal"}`}>{item.label}</span>
             </motion.button>
           );
         })}

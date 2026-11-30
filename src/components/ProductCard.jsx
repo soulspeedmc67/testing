@@ -6,7 +6,7 @@ import { Heart } from "lucide-react";
 import ProductImage from "./ProductImage";
 import ProductCardStepper from "./ProductCardStepper";
 import { isItemInWishlist, toggleWishlistItem } from "../lib/wishlist";
-import { SPRING_BOUNCY } from "../lib/motion";
+import { SPRING_IOS_SNAPPY } from "../lib/motion";
 import { isAgeRestricted } from "../lib/ageGate";
 
 function ProductCard({
@@ -75,147 +75,74 @@ function ProductCard({
   const isLowStock =
     product.stock !== undefined && Number(product.stock) > 0 && Number(product.stock) <= 5;
 
+  /* Laid out as the iPhone app's ProductCardView: a grey photo well with the
+     ADD button on its bottom-right corner, then the pack size, the name on
+     two lines and the price. Wishlist lives on the product page, as in the app. */
+  const variantNote = product.variants?.length > 1 ? product.options || `${product.variants.length} options` : null;
   return (
     <motion.div
-      whileTap={{ scale: 0.985 }}
+      whileTap={{ scale: 0.97 }}
+      transition={SPRING_IOS_SNAPPY}
       onClick={handleCardClick}
       style={{
         contentVisibility: "auto",
-        containIntrinsicSize: compact ? "140px 210px" : "170px 260px",
+        containIntrinsicSize: compact ? "140px 230px" : "170px 270px",
       }}
-      className={`group bg-white border flex flex-col overflow-hidden cursor-pointer select-none relative will-change-transform transition-[box-shadow,border-color] duration-200 ${
-        compact ? "rounded-xl" : "rounded-2xl"
-      } ${
-        isOutOfStock
-          ? "border-slate-200 dark:border-line/60 opacity-80 shadow-xs"
-          : "border-slate-200/80 dark:border-line shadow-xs hover:border-slate-300 dark:hover:border-line-strong hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,0.18)]"
-      } dark:bg-surface-raised`}
-
+      className="ios-card group flex flex-col gap-1.5 p-2 rounded-[14px] cursor-pointer select-none relative will-change-transform"
     >
-      {/* Photo well: the whole product on white with even padding (object-contain),
-          so labels are never cropped; no photo shows the first letter. */}
-      <div className="relative w-full aspect-square overflow-hidden bg-white">
-        <ProductImage
-          src={product.img}
-          name={product.name}
-          fill
-          dimmed={isOutOfStock}
-          letterClassName={compact ? "text-2xl" : "text-4xl"}
-          imgClassName={`transition-transform duration-500 ease-out ${isOutOfStock ? "" : "group-hover:scale-[1.04]"}`}
-        />
-
-        {/* Favorite Heart Button */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 1.3 }}
-          transition={SPRING_BOUNCY}
-          onClick={handleHeartClick}
-          aria-label={favorite ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-          aria-pressed={favorite}
-          className={`tap-target-44 absolute ${compact ? "top-1.5 right-1.5 p-1" : "top-2 right-2 p-1.5"} rounded-full bg-white/85 backdrop-blur-sm text-slate-600 hover:text-rose-500 shadow-2xs transition-colors dark:bg-surface-raised/85 dark:text-content-secondary`}
-        >
-          <Heart
-            className={`${compact ? "w-3 h-3" : "w-3.5 h-3.5"} ${
-              favorite ? "fill-rose-500 text-rose-500" : "stroke-[2]"
-            }`}
+      <div className="relative w-full aspect-square">
+        <div className={`absolute inset-0 rounded-[10px] overflow-hidden bg-surface-muted ${isOutOfStock ? "opacity-45" : ""}`}>
+          <ProductImage
+            src={product.img}
+            name={product.name}
+            fill
+            letterClassName={compact ? "text-2xl" : "text-3xl"}
+            imgClassName="transition-transform duration-500 ease-out"
           />
-        </motion.button>
-
-        {/* Discount Tag — solid fill, so it stays legible on any photograph
-            without needing a scrim laid over the image. */}
+        </div>
         {discountPercent && !isOutOfStock && (
-          <span className={`absolute ${compact ? "top-1.5 left-1.5 text-[8px] px-1.5 py-0.5" : "top-2 left-2 text-[9px] px-2 py-[3px]"} font-black text-white bg-[#FF5B00] rounded-full shadow-sm tracking-wide`}>
+          <span className="absolute top-[5px] left-[5px] text-[9px] font-extrabold text-white bg-[#FF5B00] px-[5px] py-[3px] rounded-[5px] leading-none">
             {discountPercent}% OFF
           </span>
         )}
-
-        {/* 18+ marker — bottom corner, so it never collides with the discount tag */}
-        {ageRestricted && !isOutOfStock && (
-          <span
-            aria-label="Age restricted, 18 plus"
-            className={`absolute ${compact ? "bottom-1.5 left-1.5 text-[8px] px-1.5 py-0.5" : "bottom-2 left-2 text-[9px] px-2 py-[3px]"} font-black text-white bg-red-600 rounded-full shadow-sm tracking-wide flex items-center gap-1 border border-white/30`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            18+ Only
+        {ageRestricted && (
+          <span aria-label="Age restricted, 18 and over" className="absolute top-[5px] right-[5px] text-[9px] font-extrabold text-white bg-black/70 px-[5px] py-[3px] rounded-[5px] leading-none">
+            18+
           </span>
         )}
-
-        {/* Out of Stock Overlay */}
-        {isOutOfStock && (
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-white bg-rose-600/95 px-2.5 py-1 rounded-lg shadow-sm">
-              Out of Stock
-            </span>
-          </div>
-        )}
+        {/* ADD / stepper on the photo's corner, as on the iPhone. */}
+        <div className={`absolute bottom-[5px] right-[5px] ${compact ? "w-[64px] h-[30px]" : "w-[72px] h-8"}`} onClick={(e) => e.stopPropagation()}>
+          <ProductCardStepper
+            product={product}
+            qty={qty}
+            onAdd={onAdd}
+            onUpdateQty={onUpdateQty}
+            onIncrement={onIncrement}
+            onDecrement={onDecrement}
+            onSelectVariants={onSelectVariants}
+            className="h-full"
+          />
+        </div>
       </div>
 
-      {/* Name → unit → price + action: one calm top-to-bottom reading order.
-          grow + mt-auto on the price row pins the ADD button to the bottom of
-          every card, so a two-line name and a one-line name still line up
-          across a row. */}
-      <div className={`flex flex-col grow ${compact ? "p-2" : "p-2.5"}`}>
-        <h3
-          className={`${
-            compact ? "text-[11px] min-h-[28px]" : "text-[12.5px] min-h-[34px]"
-          } font-semibold text-[#061838] line-clamp-2 leading-snug tracking-tight dark:text-content`}
-        >
-          <span className="hover:text-[#FF5B00] transition-colors">
-            {product.name}
+      <div className="flex items-center gap-[5px] min-w-0">
+        {product.unit && (
+          <span className="text-[10.5px] font-semibold text-content-secondary bg-surface-muted px-[5px] py-[2px] rounded-[4px] truncate max-w-full">
+            {isLowStock ? `Only ${product.stock} left` : product.unit}
           </span>
-        </h3>
-
-
-        {/* Single quiet metadata line — stock warning replaces the unit only when it matters */}
-        <p
-          className={`${compact ? "text-[9.5px]" : "text-[10.5px]"} mt-0.5 font-medium truncate ${
-            isLowStock ? "text-amber-700" : "text-slate-500 dark:text-content-muted"
-          }`}
-        >
-          {isLowStock ? `Only ${product.stock} left` : product.unit}
-        </p>
-
-        {ageRestricted && (
-          <p className={`${compact ? "text-[9px]" : "text-[9.5px]"} font-semibold text-slate-400 truncate dark:text-content-faint`}>
-            Age verification required
-          </p>
         )}
+        {variantNote && <span className="text-[10.5px] font-medium text-content-muted truncate">{variantNote}</span>}
+      </div>
 
-        <div className={`flex items-end justify-between gap-2 ${compact ? "mt-auto pt-1.5" : "mt-auto pt-2"}`}>
-          <div className="flex flex-col min-w-0 leading-none">
-            {product.originalPrice > product.price && (
-              <span
-                className={`${
-                  compact ? "text-[9px]" : "text-[10px]"
-                } text-slate-400 line-through font-mono mb-0.5 dark:text-content-faint`}
-              >
-                ₹{product.originalPrice}
-              </span>
-            )}
-            <span
-              className={`${
-                compact ? "text-[13px]" : "text-[15px]"
-              } font-black text-[#061838] font-mono tracking-tight dark:text-content`}
-            >
-              ₹{product.price}
-            </span>
-          </div>
+      <h3 className={`${compact ? "text-[11.5px]" : "text-[12.5px]"} font-semibold text-content line-clamp-2 leading-[1.25] min-h-[2.5em]`}>
+        {product.name}
+      </h3>
 
-          {/* Morphing Stepper / ADD Button (Rigid dimensions to prevent layout reflow) */}
-          <div className={`${compact ? "w-[62px] h-7" : "w-[70px] h-8"} shrink-0 relative overflow-hidden`}>
-            <ProductCardStepper
-              product={product}
-              qty={qty}
-              onAdd={onAdd}
-              onUpdateQty={onUpdateQty}
-              onIncrement={onIncrement}
-              onDecrement={onDecrement}
-              onSelectVariants={onSelectVariants}
-              className="h-full"
-              subtext={product.variants?.length > 1 ? `${product.variants.length} sizes` : product.options}
-            />
-          </div>
-        </div>
+      <div className="flex items-baseline gap-1 min-w-0 whitespace-nowrap overflow-hidden">
+        <span className={`${compact ? "text-[13px]" : "text-[14px]"} font-bold text-content tabular-nums`}>₹{product.price}</span>
+        {product.originalPrice > product.price && (
+          <span className="text-[11px] font-medium text-content-faint line-through">₹{product.originalPrice}</span>
+        )}
       </div>
     </motion.div>
   );

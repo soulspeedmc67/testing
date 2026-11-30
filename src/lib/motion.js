@@ -16,6 +16,11 @@ export const EASE_OUT = [0.22, 1, 0.36, 1];
 // Gentle in-out for crossfades and reversible states.
 export const EASE_SOFT = [0.4, 0, 0.2, 1];
 
+/** The iPhone app's springs (Core/DesignSystem/Motion.swift):
+    dashitSpring = response 0.35, damping 0.75; dashitSnappy = 0.22, 0.86. */
+export const SPRING_IOS = { type: "spring", stiffness: 322, damping: 27, mass: 1 };
+export const SPRING_IOS_SNAPPY = { type: "spring", stiffness: 815, damping: 49, mass: 1 };
+
 /** Springs */
 export const SPRING_SOFT = { type: "spring", stiffness: 300, damping: 30, mass: 0.8 };
 export const SPRING_SNAPPY = { type: "spring", stiffness: 420, damping: 28, mass: 0.6 };
