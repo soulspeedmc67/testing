@@ -268,7 +268,7 @@ export default function AppHeader({
       {/* ========================================================================= */}
       {/* MOBILE COMPACT HEADER (< md) — Exactly preserved for mobile devices        */}
       {/* ========================================================================= */}
-      <div className="md:hidden relative w-full bg-gradient-to-b from-[#FFE3CC] to-surface transition-colors duration-500 dark:from-[#6E4708] dark:to-surface">
+      <div className="md:hidden relative w-full bg-gradient-to-b from-[#FFE3CC] to-[color:var(--glow-mid)] transition-colors duration-500 dark:from-[#6E4708]">
       <AmbientWeather />
         {/* 0. RESERVED STATUS BAR SPACE */}
         <div

@@ -1041,3 +1041,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* Orange buttons: the app's solid brand fill, no gradient or glow. */
   .ios-shop [class*="bg-gradient-to-r"][class*="from-[#FF5B00]"] { background-image: none !important; background-color: #FF5B00 !important; }
 }
+
+/* ---- The app's pinned search bar (StorefrontHomeView: HeaderBackdrop and
+   PinnedSearchBackdrop). The glow runs from the header down behind search and
+   the aisles to the page grey; once pinned, a frosted page-grey layer covers
+   it, faded in by --pin (0 at rest, 1 pinned). */
+:root { --glow-mid: #FAEDE2; }
+.dark { --glow-mid: #3D290B; }
+.ios-pinbar { --pin: 0; isolation: isolate; }
+.ios-pinbar-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--glow-mid), var(--surface));
+  pointer-events: none;
+}
+.ios-pinbar-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--surface-rgb) / 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  opacity: var(--pin);
+  transition: opacity 0.15s ease-out;
+}

@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import SEO from "../components/SEO";
 import { BreadcrumbJsonLd } from "../components/JsonLd";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Mic, Sparkles, Flame, Tag, ArrowRight, LayoutGrid } from "lucide-react";
+import { Search, Mic, Sparkles, Flame, Tag, ArrowRight, LayoutGrid , MoreHorizontal } from "lucide-react";
 import { buildAisles, aisleFor, featuredAisles } from "../lib/shopAisles";
 import AppHeader from "../components/AppHeader";
 import CategoryScroller from "../components/CategoryScroller";
@@ -153,6 +153,29 @@ export default function ShopPage() {
   }, []);
 
   useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const bar = stickyBarRef.current;
+      if (!bar) return;
+      const top = bar.getBoundingClientRect().top;
+      const pin = Math.min(1, Math.max(0, 1 - top / 44));
+      bar.style.setProperty("--pin", pin.toFixed(2));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
     forceUnlockBodyScroll();
     let isScrolledRef = false;
     const handleScroll = () => {
@@ -293,11 +316,11 @@ export default function ShopPage() {
     const picked = aisles.find((a) => a.cat === activeCategory);
     if (picked && !shown.includes(picked)) shown.push(picked);
     return [
-      { id: "All", label: "All", icon: Flame },
+      { id: "All", label: "All", icon: LayoutGrid },
       ...(spotlight ? [{ id: SPOTLIGHT_TAB, label: spotlight.tabLabel, icon: Sparkles, special: true }] : []),
       { id: "Offers", label: "Offers", icon: Tag, route: "/offers", highlight: true },
       ...shown.map((a) => ({ id: a.cat, label: a.label, icon: a.icon })),
-      { id: "More", label: "More", icon: LayoutGrid, route: "/categories" },
+      { id: "More", label: "More", icon: MoreHorizontal, route: "/categories" },
     ];
   }, [aisles, featured, activeCategory, spotlight]);
 
@@ -415,21 +438,23 @@ export default function ShopPage() {
       )}
 
       {/* 2. STICKY SEARCH BAR & CATEGORIES SCROLLER */}
-      <div ref={stickyBarRef} className={`sticky top-0 md:top-[74px] z-40 ${isSpotlight ? "bg-[#FFE27A]/90 dark:bg-[#3D2C00]/90" : "bg-[#FFFDF5]/95 dark:bg-surface/95"} backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-all duration-300 ${
-        isScrolled ? "pt-[env(safe-area-inset-top,0px)]" : ""
-      }`}
-        style={{
-          /* Subtle border that fades out when scrolled */
-          borderBottom: isScrolled ? "1px solid transparent" : "1px solid rgba(245,158,11,0.15)",
-          transition: "border-color 0.4s ease, padding 0.15s ease",
-        }}
+      {/* Search and the aisle strip pin under the clock, as in the app: at rest
+          they sit on the bottom of the header's glow, and as they pin the bar
+          fades to the page's frosted grey over the last 44px (HomeChromeState
+          pinProgress). --pin is set straight on the element while scrolling. */}
+      <div
+        ref={stickyBarRef}
+        className={`ios-pinbar sticky top-0 md:top-[74px] z-40 transition-[padding] duration-150 ${
+          isSpotlight ? "bg-[#FFE27A]/90 dark:bg-[#3D2C00]/90 backdrop-blur-md" : ""
+        } ${isScrolled ? "pt-[env(safe-area-inset-top,0px)]" : ""}`}
       >
+        {!isSpotlight && <span className="ios-pinbar-bg" aria-hidden="true" />}
         <div className="max-w-md mx-auto px-4 pt-1.5 pb-2 md:hidden">
           <div
             onClick={() => router.push("/search")}
-            className={`relative flex items-center bg-white text-slate-900 rounded-2xl px-3.5 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-slate-200/90 cursor-pointer active:scale-[0.99] transition-all ${
+            className={`ios-card relative flex items-center text-content rounded-[14px] px-3.5 h-11 cursor-pointer active:scale-[0.99] transition-transform ${
               isSearchPulsing ? "animate-search-pulse ring-2 ring-[#FF5B00]/40" : ""
-            } dark:bg-surface-raised dark:text-content dark:border-line/90`}
+            }`}
           >
             <Search className="w-4 h-4 stroke-[2.5] text-[#061838]/60 mr-2 shrink-0 dark:text-content" />
             <span className="text-xs font-bold text-slate-800 select-none shrink-0 mr-1.5 dark:text-content">
