@@ -142,6 +142,15 @@ function dashit_firestore_value($value): array
     if ($value instanceof DateTimeInterface) {
         return ['timestampValue' => gmdate('Y-m-d\TH:i:s\Z', $value->getTimestamp())];
     }
+    if (is_array($value)) {
+        // A list ([...]) is an array; anything keyed by name is a map.
+        if ($value === [] || array_keys($value) === range(0, count($value) - 1)) {
+            return ['arrayValue' => ['values' => array_map('dashit_firestore_value', $value)]];
+        }
+        $fields = [];
+        foreach ($value as $k => $v) $fields[(string) $k] = dashit_firestore_value($v);
+        return ['mapValue' => ['fields' => $fields]];
+    }
     return ['stringValue' => (string) $value];
 }
 
@@ -506,6 +515,47 @@ function dashit_staff_role(array $account, array $claims): array
     $staff = $uid === '' ? null : dashit_firestore_get($account, "staff/$uid");
     if (!is_array($staff) || ($staff['active'] ?? false) !== true) return [false, null];
     return [true, (string) ($staff['role'] ?? '')];
+}
+
+/**
+ * The admin sections a team member can be given, the same list as the apps
+ * (src/lib/adminAccess.js, AdminAccess.swift) and firestore.rules (can()).
+ * "Team" (adding people) is never on it: only a full admin manages the team.
+ */
+const DASHIT_STAFF_SECTIONS = [
+    'orders', 'riders', 'stock', 'restock', 'analytics',
+    'notify', 'offers', 'spotlight', 'settings', 'partners',
+];
+
+/**
+ * What the caller may do in the admin apps:
+ * ['staff' => bool, 'full' => bool, 'role' => string, 'sections' => [...]].
+ * The owner accounts and role "admin" are full; role "manager" gets the
+ * sections the owner ticked for them (staff/{uid}.permissions).
+ */
+function dashit_staff_access(array $account, array $claims): array
+{
+    $none = ['staff' => false, 'full' => false, 'role' => '', 'sections' => []];
+    [$isStaff, $role] = dashit_staff_role($account, $claims);
+    if (!$isStaff) return $none;
+    if ($role === 'admin') {
+        return ['staff' => true, 'full' => true, 'role' => 'admin', 'sections' => DASHIT_STAFF_SECTIONS];
+    }
+    if ($role !== 'manager') {
+        return ['staff' => true, 'full' => false, 'role' => (string) $role, 'sections' => []];
+    }
+    $uid = (string) ($claims['sub'] ?? '');
+    $staff = dashit_firestore_get($account, "staff/$uid") ?? [];
+    $given = is_array($staff['permissions'] ?? null) ? $staff['permissions'] : [];
+    $sections = array_values(array_intersect(DASHIT_STAFF_SECTIONS, array_map('strval', $given)));
+    return ['staff' => true, 'full' => false, 'role' => 'manager', 'sections' => $sections];
+}
+
+/** Whether the caller may use this admin section (see DASHIT_STAFF_SECTIONS). */
+function dashit_staff_can(array $account, array $claims, string $section): bool
+{
+    $access = dashit_staff_access($account, $claims);
+    return $access['full'] || in_array($section, $access['sections'], true);
 }
 
 /**

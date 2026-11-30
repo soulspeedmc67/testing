@@ -30,9 +30,8 @@ dashit_push_preflight();
 dashit_rate_limit('push-cart-remind', 60);
 $body = dashit_json_body();
 [$account, $claims] = dashit_push_caller($body);
-[$isStaff, $role] = dashit_staff_role($account, $claims);
-if (!$isStaff || $role !== 'admin') {
-    dashit_respond(403, ['error' => 'Only the shop owner can send these.']);
+if (!dashit_staff_can($account, $claims, 'notify')) {
+    dashit_respond(403, ['error' => "This account isn't allowed to send cart reminders."]);
 }
 
 $historyFile = dashit_private_dir('dashit-data') . '/cart-reminders.json';

@@ -66,6 +66,23 @@ service cloud.firestore {
         );
     }
 
+    /* A section of the admin apps (orders, riders, stock, restock, analytics,
+       notify, offers, spotlight, settings, partners). Full admins (the owner
+       accounts and role "admin") have all of them; a team member with role
+       "manager" has the ones the owner ticked (staff/{uid}.permissions), set
+       only by public/api/staff/team.php. A manager can't change their own
+       staff document (see /staff below), so they can't widen their own access.
+       Same list as DASHIT_STAFF_SECTIONS in public/api/_firebase.php. */
+    function can(section) {
+      return isAdmin()
+        || (
+          isStaff()
+          && staffDoc().get('role', '') == 'manager'
+          && staffDoc().get('permissions', []) is list
+          && section in staffDoc().get('permissions', [])
+        );
+    }
+
     function isDriver() {
       return isStaff()
         && (
@@ -218,29 +235,34 @@ service cloud.firestore {
     // a stolen rider phone must not be able to reprice the shop.
     match /products/{productId} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      // Orders take stock off when they're packed, so orders can write it too.
+      allow write: if can('stock') || can('orders');
     }
 
     match /offers/{offerId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if can('offers');
     }
 
     // The shelves the apps group products under (both apps listen here).
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if can('stock');
     }
 
     // ---- Distributors: who the owner buys stock from. Admin only. --------
     match /distributors/{distributorId} {
-      allow read, write: if isAdmin();
+      allow read, write: if can('stock');
     }
 
     // Store open/closed, high-demand flag, delivery radius.
+    // Each document belongs to one section of the admin; anything else is admin only.
     match /config/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin()
+        || (docId == 'store' && can('settings'))
+        || (docId == 'spotlight' && can('spotlight'))
+        || (docId == 'coupons' && can('offers'));
     }
 
     // ---- Users ------------------------------------------------------------
@@ -269,14 +291,14 @@ service cloud.firestore {
       /* Writing needs a real shopper account (isCustomerLogin), so an
          anonymous session, which anyone can open from a script, cannot fill the
          database with profiles. */
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || can('orders') || can('settings');
       allow create: if isOwner(uid) && isCustomerLogin() && keepsVerifiedMobile()
         && request.resource.data.get('mobileVerified', false) == false;
       allow update: if isOwner(uid) && isCustomerLogin() && keepsVerifiedMobile() && mobileCheckKept();
       allow delete: if isOwner(uid);
 
       match /addresses/{addressId} {
-        allow read: if isOwner(uid) || isAdmin();
+        allow read: if isOwner(uid) || can('orders');
         allow write: if isOwner(uid) && isCustomerLogin();
       }
     }
@@ -307,12 +329,13 @@ service cloud.firestore {
           && request.resource.data.used == resource.data.get('used', 0) - get(path).data.walletUsed;
       }
 
-      allow read: if isOwner(uid) || isAdmin();
-      allow create: if isAdmin()
+      // Orders give credit back on a cancel; Shop settings adds money to a wallet.
+      allow read: if isOwner(uid) || can('orders') || can('settings');
+      allow create: if can('orders') || can('settings')
         || (isOwner(uid) && isCustomerLogin() && walletShape()
             && !('lastRefundOrder' in request.resource.data)
             && !('bonus' in request.resource.data));
-      allow update: if isAdmin()
+      allow update: if can('orders') || can('settings')
         || (isOwner(uid) && isCustomerLogin() && walletShape()
             && (
               (request.resource.data.used >= resource.data.get('used', 0)
@@ -325,7 +348,7 @@ service cloud.firestore {
 
       // What an admin gave, and when: a record that can't be changed or removed.
       match /grants/{grantId} {
-        allow read, create: if isAdmin();
+        allow read, create: if can('settings');
         allow update, delete: if false;
       }
     }
@@ -372,7 +395,7 @@ service cloud.firestore {
          orders already assigned to them and move them towards delivery, with
          delivery code verification when completing.
          Admins may edit freely. */
-      allow update: if isAdmin()
+      allow update: if can('orders')
         || (
           isSignedIn()
           && resource.data.userId == request.auth.uid
@@ -419,7 +442,7 @@ service cloud.firestore {
             isSignedIn()
             && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
           );
-        allow write: if isAdmin()
+        allow write: if can('orders') || can('riders')
           || (
             isDriver()
             && get(/databases/$(database)/documents/orders/$(orderId)).data.driverId == request.auth.uid
@@ -455,7 +478,9 @@ service cloud.firestore {
     // self-register on sign-up (waiting for the owner); updates and deletions
     // are admin-only.
     match /staff/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      // Riders' documents are also open to whoever manages riders.
+      allow read: if isOwner(uid) || isAdmin()
+        || (can('riders') && resource.data.get('role', '') == 'driver');
       // A rider can sign up, but only as a driver waiting for approval: the
       // account is inactive, so it reads nothing (isStaff needs active == true)
       // until the owner turns it on, which only an admin can do.
@@ -466,7 +491,15 @@ service cloud.firestore {
              'role', 'active', 'status', 'name', 'displayName', 'phone', 'email',
              'vehicle', 'nameSetByRider', 'createdAt', 'updatedAt'
            ]);
-      allow update, delete: if isAdmin();
+      /* Team members (admin, manager) are written only by the server
+         (public/api/staff/team.php), never by a manager: a manager may change a
+         rider's document and nothing else, so nobody widens their own access. */
+      allow update: if isAdmin()
+        || (can('riders')
+            && resource.data.get('role', '') == 'driver'
+            && request.resource.data.get('role', '') == 'driver');
+      allow delete: if isAdmin()
+        || (can('riders') && resource.data.get('role', '') == 'driver');
     }
 
     // ---- Partners: other shops that run on DASHit ------------------------
@@ -539,32 +572,32 @@ service cloud.firestore {
     // Who is a partner: readable by himself and the owner, written by nobody
     // here (the server writes it with the service account).
     match /partnerUsers/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || can('partners');
       allow write: if false;
     }
 
     match /partners/{partnerId} {
       // Read by the partner (to see his own area and status) and the owner.
-      allow read: if isAdmin() || isPartnerOf(partnerId);
+      allow read: if can('partners') || isPartnerOf(partnerId);
       // Everything on this document is the owner's to set; a partner cannot
       // widen his own area, re-activate himself or change his commission.
-      allow write: if isAdmin();
+      allow write: if can('partners');
 
       match /settings/{docId} {
-        allow read: if isAdmin() || isPartnerOf(partnerId);
+        allow read: if can('partners') || isPartnerOf(partnerId);
         allow write: if isPartnerOf(partnerId) && partnerSettingsOk(request.resource.data);
       }
 
       // His own stock. The owner can read it (stats, stock count) but not edit it.
       match /products/{productId} {
-        allow read: if isAdmin() || isPartnerOf(partnerId);
+        allow read: if can('partners') || isPartnerOf(partnerId);
         allow create, update: if isPartnerOf(partnerId) && partnerProductOk(request.resource.data);
         allow delete: if isPartnerOf(partnerId);
       }
 
       // Round 2: orders from customers in his area. Closed to writes until then.
       match /shopOrders/{orderId} {
-        allow read: if isAdmin() || isPartnerOf(partnerId);
+        allow read: if can('partners') || isPartnerOf(partnerId);
         allow write: if false;
       }
     }

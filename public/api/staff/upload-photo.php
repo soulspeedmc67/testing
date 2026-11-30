@@ -54,8 +54,7 @@ if ($claims === null || empty($claims['sub'])) {
 if (($claims['firebase']['sign_in_provider'] ?? '') === 'anonymous') {
     dashit_respond(403, ['error' => 'Please sign in with the owner account.']);
 }
-[$isStaff, $role] = dashit_staff_role($account, $claims);
-if (!$isStaff || $role !== 'admin') {
+if (!dashit_staff_can($account, $claims, 'stock')) {
     dashit_respond(403, ['error' => "This account isn't allowed to add photos."]);
 }
 

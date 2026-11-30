@@ -76,9 +76,8 @@ if ($claims === null || empty($claims['sub'])) {
 if (($claims['firebase']['sign_in_provider'] ?? '') === 'anonymous') {
     dashit_respond(403, ['error' => 'Please sign in with your own account.']);
 }
-[$isStaff, $role] = dashit_staff_role($account, $claims);
-if (!$isStaff || $role !== 'admin') {
-    dashit_respond(403, ['error' => 'Admin privileges required.']);
+if (!dashit_staff_can($account, $claims, 'partners')) {
+    dashit_respond(403, ['error' => "This account isn't allowed to manage partners."]);
 }
 
 /** A random password the owner can read out: no 0/O/1/l/I lookalikes. */

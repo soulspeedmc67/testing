@@ -31,9 +31,8 @@ dashit_push_preflight();
 dashit_rate_limit('restock-list', 240);
 $body = dashit_json_body();
 [$account, $claims] = dashit_push_caller($body);
-[$isStaff] = dashit_staff_role($account, $claims);
-if (!$isStaff) {
-    dashit_respond(403, ['error' => 'Only the shop team can see these.']);
+if (!dashit_staff_can($account, $claims, 'restock')) {
+    dashit_respond(403, ['error' => "This account isn't allowed to see restock requests."]);
 }
 
 $action = (string) ($body['action'] ?? 'list');

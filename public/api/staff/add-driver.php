@@ -240,13 +240,9 @@ if ($action === 'self-register') {
     ]);
 }
 
-if (!$isRootAdmin) {
-    $staffDoc = dashit_fetch_firestore_doc($account, "staff/$callerUid");
-    $role = $staffDoc['fields']['role']['stringValue'] ?? null;
-    $active = $staffDoc['fields']['active']['booleanValue'] ?? true;
-    if ($role !== 'admin' || $active === false) {
-        dashit_respond(403, ['error' => 'Admin privileges required.']);
-    }
+// Full admins, and team members given "Riders" (dashit_staff_can).
+if (!$isRootAdmin && !dashit_staff_can($account, $claims, 'riders')) {
+    dashit_respond(403, ['error' => "This account isn't allowed to manage riders."]);
 }
 
 if ($action === 'create') {

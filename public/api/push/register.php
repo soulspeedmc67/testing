@@ -21,8 +21,8 @@ if ($token === '' || strlen($token) > 4096 || !preg_match('/^[A-Za-z0-9:_\-\.]+$
 $platform = ($body['platform'] ?? '') === 'ios' ? 'ios' : 'android';
 $app = ($body['app'] ?? 'customer') === 'admin' ? 'admin' : 'customer';
 if ($app === 'admin') {
-    [$isStaff, $role] = dashit_staff_role($account, $claims);
-    if (!$isStaff || $role !== 'admin') {
+    // New-order alerts go to whoever handles orders.
+    if (!dashit_staff_can($account, $claims, 'orders')) {
         dashit_respond(403, ['error' => 'Only the store can register for new-order alerts.']);
     }
 }
