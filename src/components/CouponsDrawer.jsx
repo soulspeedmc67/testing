@@ -57,7 +57,7 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-[120] flex flex-col justify-end bg-black/60 backdrop-blur-xs overscroll-contain"
+        className="fixed inset-0 z-[120] flex flex-col justify-end bg-black/40 overscroll-contain"
         onClick={onClose}
       >
         <motion.div
@@ -66,18 +66,18 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
           exit={{ y: "100%" }}
           transition={{ type: "spring", damping: 28, stiffness: 350 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-lg mx-auto bg-slate-50 dark:bg-zinc-950 h-[85vh] max-h-[85vh] rounded-t-[32px] overflow-hidden flex flex-col shadow-2xl border-t border-slate-200 dark:border-zinc-800"
+          className="w-full max-w-lg mx-auto bg-surface h-[85vh] max-h-[85vh] rounded-t-[28px] overflow-hidden flex flex-col shadow-2xl border-t border-slate-200 dark:border-zinc-800"
         >
           {/* Header */}
-          <div className="bg-white dark:bg-zinc-900 px-5 py-4 border-b border-slate-200/80 dark:border-zinc-800 flex items-center space-x-3 shrink-0">
+          <div className="bg-surface px-5 py-4 border-b border-line flex items-center space-x-3 shrink-0">
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-700 dark:text-zinc-300 active:scale-95"
+              className="w-8 h-8 rounded-full bg-[rgba(118,118,128,0.12)] dark:bg-[rgba(118,118,128,0.24)] flex items-center justify-center text-content-muted active:scale-95"
             >
               <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
             </button>
             <div>
-              <h2 className="text-base font-black text-slate-900 dark:text-white">Coupons</h2>
+              <h2 className="text-[17px] font-semibold text-content">Coupons</h2>
               <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
                 Your cart value ₹{cartTotal} + Charges
               </p>
@@ -90,10 +90,10 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
           >
             {/* Have an offer code? */}
             <div className="space-y-2">
-              <label className="text-xs font-black text-slate-900 dark:text-white block">
+              <label className="text-xs font-bold text-slate-900 dark:text-white block">
                 Have an offer code?
               </label>
-              <form onSubmit={handleApplyCustom} className="flex space-x-2 bg-white dark:bg-zinc-900 p-1.5 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xs">
+              <form onSubmit={handleApplyCustom} className="flex space-x-2 ios-card p-1.5 rounded-[14px]">
                 <input
                   type="text"
                   value={customCode}
@@ -102,7 +102,7 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
                     setCodeError("");
                   }}
                   placeholder="Type offer code here..."
-                  className="grow px-3 py-2 text-xs font-mono font-black text-slate-900 dark:text-white bg-transparent focus:outline-none uppercase"
+                  className="grow px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white bg-transparent focus:outline-none uppercase"
                 />
                 <button
                   type="submit"
@@ -121,10 +121,10 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
 
             {/* Offers list */}
             <div className="space-y-3">
-              <h3 className="text-xs font-black text-slate-900 dark:text-white">Offers</h3>
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white">Offers</h3>
 
               {coupons.length === 0 ? (
-                <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 p-8 text-center text-xs font-bold text-slate-400">
+                <div className="ios-card rounded-[14px] p-8 text-center text-xs font-bold text-slate-400">
                   No active coupon offers right now. Check back soon!
                 </div>
               ) : (
@@ -138,16 +138,16 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
                   return (
                     <div
                       key={coupon.code}
-                      className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 p-4 shadow-xs relative overflow-hidden"
+                      className="ios-card rounded-[14px] p-4 relative overflow-hidden"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start space-x-3 min-w-0">
-                          <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center shrink-0 border border-blue-200 dark:border-blue-900">
+                          <div className="w-[34px] h-[34px] rounded-full bg-[#FF5B00] text-white flex items-center justify-center shrink-0 border border-transparent dark:border-blue-900">
                             <Tag className="w-4 h-4 stroke-[2.5]" />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center space-x-2">
-                              <span className="font-mono font-black text-xs text-slate-900 dark:text-white border border-dashed border-slate-300 dark:border-zinc-700 px-2 py-0.5 rounded-md">
+                              <span className="font-mono font-bold text-xs text-slate-900 dark:text-white border border-dashed border-slate-300 dark:border-zinc-700 px-2 py-0.5 rounded-md">
                                 {coupon.code}
                               </span>
                             </div>
@@ -161,10 +161,10 @@ export default function CouponsDrawer({ isOpen, onClose, cartTotal, appliedCoupo
                         </div>
 
                         <div className="text-right shrink-0">
-                          <span className="text-[10px] font-black text-slate-400 uppercase block dark:text-content-faint">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block dark:text-content-faint">
                             {isFreeDel ? "Benefit" : isPercentDiscount ? "Discount" : "Save up to"}
                           </span>
-                          <span className="text-sm font-mono font-black text-[#FF5B00] block">
+                          <span className="text-sm font-mono font-bold text-[#FF5B00] block">
                             {isFreeDel ? "Free Del" : isPercentDiscount ? `${coupon.discount}% Off` : `₹${coupon.discount}`}
                           </span>
                           <button

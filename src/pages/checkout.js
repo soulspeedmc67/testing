@@ -15,6 +15,7 @@ import {
   Circle,
   Users,
   ShoppingBag,
+  Trash2,
   AlertTriangle,
   Clock,
 } from "lucide-react";
@@ -88,7 +89,7 @@ function readJson(key, fallback) {
 
 function Card({ children, className = "" }) {
   return (
-    <section className={`rounded-2xl bg-white border border-slate-200/80 dark:bg-surface-raised dark:border-line ${className}`}>
+    <section className={`ios-card rounded-[14px] ${className}`}>
       {children}
     </section>
   );
@@ -620,7 +621,7 @@ export default function CheckoutPage() {
       type="button"
       onClick={() => placeOrder()}
       disabled={isProcessing || blocked}
-      className={`h-12 rounded-xl px-5 text-[15px] font-bold transition-colors items-center justify-center gap-2 ${
+      className={`h-[50px] rounded-[14px] px-5 text-[16px] font-bold transition-colors items-center justify-center gap-2 ${
         blocked
           ? "bg-slate-200 text-slate-600 cursor-not-allowed dark:bg-white/10 dark:text-white/70"
           : "bg-[#FF5B00] hover:bg-[#E04E00] text-white active:scale-[0.99]"
@@ -635,38 +636,32 @@ export default function CheckoutPage() {
 
   if (loaded && cartItems.length === 0 && !showProcessingModal) {
     return (
-      <div className="min-h-screen bg-[#F6F5F1] dark:bg-surface flex flex-col items-center justify-center px-6 text-center">
+      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-6 text-center">
         <SEO title="Your cart" noindex={true} />
-        <span className="w-16 h-16 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-[#061838] dark:bg-surface-raised dark:border-line dark:text-content">
-          <ShoppingBag className="w-7 h-7" />
-        </span>
-        <h1 className="mt-5 text-[20px] font-bold text-[#061838] dark:text-content">Your cart is empty</h1>
-        <p className="mt-1.5 text-[14.5px] text-slate-600 dark:text-content-muted">Add a few things from the shop and they&apos;ll show up here.</p>
-        <Link href="/shop" className="mt-6 h-11 px-6 rounded-xl bg-[#FF5B00] hover:bg-[#E04E00] text-white text-[15px] font-bold flex items-center">
-          Go to the shop
+        <ShoppingBag className="w-12 h-12 text-content-faint" strokeWidth={1.25} />
+        <h1 className="mt-4 text-[20px] font-bold text-content">Your cart is empty</h1>
+        <p className="mt-1.5 text-[14px] text-content-muted">Explore fresh groceries delivered in 8 mins.</p>
+        <Link href="/shop" className="mt-4 h-[46px] px-6 rounded-[14px] bg-[#FF5B00] text-white text-[15px] font-bold flex items-center">
+          Start shopping
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F5F1] text-slate-900 pb-28 lg:pb-12 dark:bg-surface dark:text-content">
+    <div className="min-h-screen bg-surface text-content pb-28 lg:pb-12">
       <SEO title="Your cart" noindex={true} />
 
-      <header className="sticky top-0 z-40 bg-[#F6F5F1]/90 backdrop-blur-md border-b border-slate-200/70 pt-[env(safe-area-inset-top,0px)] dark:bg-surface/90 dark:border-line">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => router.push("/shop")}
-            aria-label="Back to the shop"
-            className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-[#061838] hover:bg-black/5 dark:text-content dark:hover:bg-white/10"
-          >
-            <ArrowLeft className="w-5 h-5" />
+      {/* The app's cart bar: Remove all · Your Cart · Close */}
+      <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl border-b border-line pt-[env(safe-area-inset-top,0px)]">
+        <div className="max-w-5xl mx-auto px-4 h-11 flex items-center justify-between relative">
+          <button type="button" onClick={clearCart} className="flex items-center gap-1 text-[14px] font-semibold text-[#E11D48] dark:text-[#F43F5E]">
+            <Trash2 className="w-4 h-4" /> Remove all
           </button>
-          <h1 className="text-[17px] font-bold tracking-tight text-[#061838] dark:text-content">Your cart</h1>
-          <span className="text-[13px] text-slate-500 dark:text-content-muted">
-            · {itemCount} item{itemCount === 1 ? "" : "s"}
-          </span>
+          <h1 className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold text-content">Your Cart</h1>
+          <button type="button" onClick={() => router.push("/shop")} className="text-[17px] text-accent" aria-label="Close the cart">
+            Close
+          </button>
         </div>
       </header>
 
@@ -702,9 +697,9 @@ export default function CheckoutPage() {
                     : "From our Anantnag store"}
                 </p>
               </div>
-              <button type="button" onClick={clearCart} className="text-[13px] font-semibold text-slate-500 hover:text-slate-900 dark:text-content-muted dark:hover:text-content">
-                Clear cart
-              </button>
+              <span className="text-[13px] text-content-muted tabular-nums">
+                {itemCount} item{itemCount === 1 ? "" : "s"}
+              </span>
             </div>
 
             {belowMinimum ? (
@@ -734,7 +729,7 @@ export default function CheckoutPage() {
             </div>
             )}
 
-            <ul className="divide-y divide-slate-100 dark:divide-line border-t border-slate-100 dark:border-line">
+            <ul className="border-t border-line [&>li+li]:border-t [&>li+li]:border-line">
               {cartItems.map((item) => {
                 const key = String(item.id || item.barcode);
                 const qty = Number(item.qty) || 0;
@@ -742,12 +737,12 @@ export default function CheckoutPage() {
                 const mrp = price(item.originalPrice || item.mrp);
                 const problem = shortOf(item);
                 return (
-                  <li key={key} className="px-4 sm:px-5 py-3.5 flex items-center gap-3.5">
-                    <div className="w-16 h-16 shrink-0">
-                      <ProductImage src={item.img || item.image} name={item.name} className="rounded-xl border border-slate-100 dark:border-line" letterClassName="text-xl" />
+                  <li key={key} className="px-3.5 py-3 flex items-center gap-3">
+                    <div className="w-[52px] h-[52px] shrink-0 rounded-[10px] overflow-hidden bg-surface-muted">
+                      <ProductImage src={item.img || item.image} name={item.name} letterClassName="text-xl" />
                     </div>
                     <div className="min-w-0 grow">
-                      <p className="text-[14px] font-semibold leading-snug text-slate-900 line-clamp-2 dark:text-content">{item.name}</p>
+                      <p className="text-[14px] font-semibold leading-snug text-content line-clamp-2">{item.name}</p>
                       <p className="text-[12.5px] text-slate-500 dark:text-content-muted">
                         {item.unit ? `${item.unit} · ` : ""}
                         {rupees(unitPrice)} each
@@ -760,13 +755,14 @@ export default function CheckoutPage() {
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <div className="h-9 rounded-lg bg-[#061838] text-white flex items-center dark:bg-[#FF5B00]">
-                        <button type="button" onClick={() => changeQty(key, -1)} aria-label={`One less ${item.name}`} className="w-9 h-9 flex items-center justify-center">
-                          <Minus className="w-4 h-4" />
+                      {/* The app's compact stepper: orange, minus n plus */}
+                      <div className="w-[72px] h-8 rounded-[9px] bg-[#FF5B00] text-white flex items-center">
+                        <button type="button" onClick={() => changeQty(key, -1)} aria-label={`One less ${item.name}`} className="w-6 h-8 flex items-center justify-center">
+                          <Minus className="w-3 h-3" strokeWidth={3.5} />
                         </button>
-                        <span className="w-6 text-center text-[14px] font-bold tabular-nums">{qty}</span>
-                        <button type="button" onClick={() => changeQty(key, 1)} aria-label={`One more ${item.name}`} className="w-9 h-9 flex items-center justify-center">
-                          <Plus className="w-4 h-4" />
+                        <span className="flex-1 text-center text-[13px] font-extrabold tabular-nums">{qty}</span>
+                        <button type="button" onClick={() => changeQty(key, 1)} aria-label={`One more ${item.name}`} className="w-6 h-8 flex items-center justify-center">
+                          <Plus className="w-3 h-3" strokeWidth={3.5} />
                         </button>
                       </div>
                       <p className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-content">
@@ -839,18 +835,23 @@ export default function CheckoutPage() {
 
           <Card>
             <div className="flex items-center">
-              <button type="button" onClick={() => setIsCouponsOpen(true)} className="grow min-w-0 px-4 py-3.5 flex items-center gap-3 text-left">
-                <Tag className="w-[18px] h-[18px] text-[#FF5B00] shrink-0" />
+              <button type="button" onClick={() => setIsCouponsOpen(true)} className="grow min-w-0 px-3.5 py-3.5 flex items-center gap-3 text-left">
+                <span className={`w-[34px] h-[34px] rounded-full flex items-center justify-center text-white shrink-0 ${coupon ? "bg-[#16A34A] dark:bg-[#22C55E]" : "bg-[#FF5B00]"}`}>
+                  {coupon ? <CheckCircle2 className="w-4 h-4" strokeWidth={3} /> : <Tag className="w-4 h-4" strokeWidth={2.5} />}
+                </span>
                 <span className="grow min-w-0">
                   {coupon ? (
                     <>
-                      <span className="block text-[14px] font-semibold text-slate-900 dark:text-content">{coupon.code} applied</span>
+                      <span className="block text-[14px] font-semibold text-content">{coupon.code} applied</span>
                       <span className="block text-[12.5px] text-emerald-700 dark:text-emerald-400">
-                        {couponDiscount > 0 ? `You save ${rupees(couponDiscount)}` : "Delivery is free"}
+                        {couponDiscount > 0 ? `You're saving ${rupees(couponDiscount)} on this order` : "Delivery fee waived"}
                       </span>
                     </>
                   ) : (
-                    <span className="block text-[14px] font-semibold text-slate-900 dark:text-content">Apply an offer code</span>
+                    <>
+                      <span className="block text-[14px] font-semibold text-content">Apply a coupon</span>
+                      <span className="block text-[12px] text-content-muted">View all coupons</span>
+                    </>
                   )}
                 </span>
                 {!coupon && <ChevronRight className="w-4 h-4 text-slate-400" />}
@@ -872,7 +873,7 @@ export default function CheckoutPage() {
           </Card>
 
           <Card className="p-4">
-            <h2 className="text-[15px] font-bold text-[#061838] dark:text-content">Bill details</h2>
+            <h2 className="text-[15px] font-bold text-content">Bill details</h2>
             <dl className="mt-3 space-y-2.5 text-[14px]">
               <div className="flex justify-between">
                 <dt className="text-slate-600 dark:text-content-secondary">Items ({itemCount})</dt>
@@ -960,7 +961,7 @@ export default function CheckoutPage() {
                       hapticLight();
                       setMethod(p.id);
                     }}
-                    className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                    className={`w-full flex items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left transition-colors ${
                       off
                         ? "border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed dark:border-line dark:bg-white/[0.03]"
                         : active
@@ -993,10 +994,10 @@ export default function CheckoutPage() {
       </main>
 
       {/* Phones: total and the button, always in reach */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom,0px)] dark:bg-surface-raised/95 dark:border-line">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-xl border-t border-line pb-[env(safe-area-inset-bottom,0px)]">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
           <div className="shrink-0">
-            <p className="text-[17px] font-bold tabular-nums text-[#061838] dark:text-content">{rupees(grandTotal)}</p>
+            <p className="text-[18px] font-bold tabular-nums text-content">{rupees(grandTotal)}</p>
             <p className="text-[11.5px] text-slate-500 dark:text-content-muted">{method === "online" ? "Pay online" : "Cash on delivery"}</p>
           </div>
           {placeButton("flex grow")}
