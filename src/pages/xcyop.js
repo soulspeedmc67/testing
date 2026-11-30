@@ -25,9 +25,9 @@ import {
 } from "lucide-react";
 
 import AdminLayout from "../components/admin/AdminLayout";
+import AdminHomeView from "../components/admin/AdminHomeView";
 import OrderProcessingView from "../components/admin/OrderProcessingView";
 import DriversView from "../components/admin/DriversView";
-import { summarize, rangeKeys } from "../lib/salesAnalytics";
 import AnalyticsView from "../components/admin/AnalyticsView";
 import LiveDeliveriesPanel from "../components/admin/LiveDeliveriesPanel";
 import RidersMapPanel from "../components/admin/RidersMapPanel";
@@ -1880,12 +1880,16 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
     return { totalUnits, lowStockCount, outOfStockCount };
   }, [catalogue]);
 
+  // The iOS admin's rule for the "N low" badge: fewer than 5 left (no count counts as 10).
+  const iosLowStockCount = useMemo(
+    () => catalogue.filter((p) => (p.stock === undefined || p.stock === null || p.stock === "" ? 10 : Number(p.stock)) < 5).length,
+    [catalogue]
+  );
+
   const activeOrdersCount = orders.filter(
     (o) => o.status !== ORDER_STATUS.DELIVERED && o.status !== ORDER_STATUS.CANCELLED
   ).length;
 
-  // Delivered orders placed today (India time); the Analytics screen has the rest.
-  const today = useMemo(() => summarize(orders, rangeKeys("today")).totals, [orders]);
 
   return (
     <AdminLayout
@@ -1903,7 +1907,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
       onSignOut={handleAdminSignOut}
       onClearCache={handleClearCache}
       activeOrdersCount={activeOrdersCount}
-      lowStockCount={inventorySummary.lowStockCount}
+      lowStockCount={iosLowStockCount}
       catalogueCount={catalogue.length}
       distributorsCount={distributors.filter((d) => !d.isSelf).length}
       newOrderAlert={newOrderAlert}
@@ -1914,110 +1918,6 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
       {/* Red bar while the new-order alarm rings: one tap silences it. */}
       <OrderAlarmBanner label="New order!" hint="Tap to silence the alarm" />
       <PhotoSearchStatus run={photoRun} onDismiss={() => setPhotoRun(null)} onRetry={retryPhotoSearch} darkMode={darkMode} />
-
-      {/* KPI METRICS OVERVIEW STRIP (Inspired by Metis Bootstrap Admin) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div
-          className={`p-4 rounded-2xl border transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Live Active Orders
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FF5B00]/10 text-[#FF5B00] flex items-center justify-center">
-              <Package className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-            {activeOrdersCount}
-          </div>
-          <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold mt-0.5">
-            Needs picking, packing or dispatch
-          </p>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Warehouse Stock
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-              <Boxes className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-emerald-500 mt-1">
-            {inventorySummary.totalUnits.toLocaleString("en-IN")}
-          </div>
-          <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold mt-0.5">
-            {inventorySummary.lowStockCount > 0 ? (
-              <span className="text-amber-500 font-black">{inventorySummary.lowStockCount} items low in stock</span>
-            ) : (
-              "Total inventory units ready"
-            )}
-          </p>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Store Catalogue
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
-              <Tag className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-            {catalogue.length}
-          </div>
-          <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold mt-0.5">
-            Retail products active online
-          </p>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border transition-colors ${
-            darkMode ? "bg-[#14161E] border-zinc-800" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Sales today
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <IndianRupee className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between mt-1">
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
-              ₹{Math.round(today.sales).toLocaleString("en-IN")}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowGstModal(true)}
-              className="text-xs font-black text-[#FF5B00] hover:text-[#E04E00] flex items-center space-x-1 cursor-pointer bg-orange-500/10 hover:bg-orange-500/20 px-2.5 py-1 rounded-xl transition-all active:scale-95"
-              title="Open GST Sales Bill & Tax Statement"
-            >
-              <Receipt className="w-3.5 h-3.5" />
-              <span>GST Bill</span>
-            </button>
-          </div>
-          <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold mt-1">
-            <button type="button" onClick={() => setActiveTab("analytics")} className="hover:text-[#FF5B00] cursor-pointer">
-              {today.delivered} delivered &middot; {today.orders} placed &middot; <span className="font-black text-[#FF5B00]">See analytics</span>
-            </button>
-          </p>
-        </div>
-      </div>
 
       {/* ACTIVE TAB RENDER. A screen that fails to draw shows a short note in
           its place; the menu, the other screens and the sign-in all stay. */}
@@ -2058,6 +1958,18 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
           <h2 className="text-base font-black">You don&apos;t have access to this</h2>
           <p className="text-xs text-slate-500 dark:text-zinc-400">Ask the shop owner to turn it on for you under Team.</p>
         </div>
+      )}
+
+      {showTab("home") && (
+        <AdminHomeView
+          orders={orders}
+          catalogue={catalogue}
+          isStoreOpen={isStoreOpen}
+          onOpenTab={(id) => {
+            if (canOpenTab(access, id)) setActiveTab(id);
+          }}
+          onOpenStoreSettings={canUse(access, "settings") ? () => setActiveTab("settings") : null}
+        />
       )}
 
       {showTab("team") && <TeamView darkMode={darkMode} showToast={showToast} currentUid={currentUid} />}

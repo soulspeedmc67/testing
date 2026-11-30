@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
+  Bike,
+  XOctagon,
   Package,
   Clock,
   Truck,
@@ -32,6 +34,7 @@ import {
 import { ORDER_STATUS, ORDER_CHANGE_WINDOW_SECONDS } from "../../lib/db";
 import { getDriverRoster, watchAllDrivers, addDriverToRoster, getDriverActiveOrderCounts } from "../../lib/drivers";
 import OrderDetailDrawer from "./OrderDetailDrawer";
+import { orderTimeMs as iosOrderTimeMs } from "../../lib/salesAnalytics";
 import PrintPackingSlip from "./PrintPackingSlip";
 import { whatsappReceiptLink, orderAddress } from "../../lib/orderReceipt";
 import { generateCsvString, triggerCsvDownload, ORDERS_CSV_COLUMNS } from "../../lib/csvExport";
@@ -71,7 +74,7 @@ export default function OrderProcessingView({
   /* The chronological list is the default. The board was the default before, and
      every status change made the card jump to a different column — the order the
      operator had just touched disappeared from where they were looking. */
-  const [viewMode, setViewMode] = useState("table"); // "table" (list) | "kanban"
+  const [viewMode, setViewMode] = useState("cards"); // "cards" (the iOS admin's list) | "table" | "kanban"
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrderId, setSelectedOrderId] = useState(null);
@@ -111,6 +114,8 @@ export default function OrderProcessingView({
   // Auto-open drawer for the latest PLACED order on first load
   useEffect(() => {
     if (selectedOrderId) return; // don't override if operator already picked one
+    // The iOS-style card list opens on the list itself, as the iPhone app does.
+    if (viewMode === "cards") return;
     const latestPlaced = orders
       .filter((o) => o.status === ORDER_STATUS.PLACED)
       .sort((a, b) => orderTimeMs(b) - orderTimeMs(a))[0];
@@ -522,6 +527,20 @@ export default function OrderProcessingView({
 
   return (
     <div className="space-y-5">
+      {viewMode === "cards" && (
+        <IosOrderCards
+          filteredOrders={filteredOrders}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          onOpen={setSelectedOrderId}
+          onStatusChange={handleStatusChange}
+          onShowTable={() => setViewMode("table")}
+          onShowBoard={() => setViewMode("kanban")}
+          onOpenGstModal={onOpenGstModal}
+        />
+      )}
+
+      {viewMode !== "cards" && (<>
       {/* 1. METIS EXECUTIVE KPI STATS RIBBON */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Metric 1: Incoming */}
@@ -689,6 +708,13 @@ export default function OrderProcessingView({
               darkMode ? "bg-[#1A1D26] border-zinc-700/80" : "bg-slate-100 border-slate-200"
             )}
           >
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className="flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            >
+              <span>Cards</span>
+            </button>
             {/* The list is first because it is the default working view. */}
             <button
               type="button"
@@ -746,6 +772,8 @@ export default function OrderProcessingView({
           )}
         </div>
       </div>
+
+      </>)}
 
       {/* 3. BULK ACTIONS FLOATING STRIP */}
       {selectedOrderIds.length > 0 && (
@@ -1879,6 +1907,188 @@ export default function OrderProcessingView({
           onClose={() => setPrintingOrder(null)}
         />
       )}
+    </div>
+  );
+}
+
+
+/* ------------------------------------------------------------------------
+   The iOS admin's Orders list (AdminDashboardView.swift, ordersTabContent):
+   status pills, then one card per order with the next step as a button. */
+
+const IOS_STAGE = {
+  [ORDER_STATUS.PLACED]: { label: "Placed", color: "#FF9500" },
+  [ORDER_STATUS.PACKED]: { label: "Packing", color: "#007AFF" },
+  Packing: { label: "Packing", color: "#007AFF" },
+  [ORDER_STATUS.OUT_FOR_DELIVERY]: { label: "Out for Delivery", color: "#AF52DE" },
+  [ORDER_STATUS.DELIVERED]: { label: "Delivered", color: "#34C759" },
+  [ORDER_STATUS.CANCELLED]: { label: "Cancelled", color: "#FF3B30" },
+};
+
+/** "10:42 am" today, "Yesterday, 9:10 pm", "25 Sep, 9:10 pm". */
+function iosPlacedTime(order) {
+  const ms = iosOrderTimeMs(order);
+  if (!ms) return "";
+  const time = new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: IST });
+  const dayKey = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: IST });
+  if (dayKey(ms) === dayKey(Date.now())) return time;
+  if (dayKey(ms) === dayKey(Date.now() - 86400000)) return `Yesterday, ${time}`;
+  return `${new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: IST })}, ${time}`;
+}
+
+function IosOrderCards({ filteredOrders, statusFilter, setStatusFilter, onOpen, onStatusChange, onShowTable, onShowBoard, onOpenGstModal }) {
+  const pills = [
+    ["all", "All"],
+    ["Placed", "Placed"],
+    ["Packing", "Packing"],
+    ["Out for Delivery", "Out for Delivery"],
+    ["Delivered", "Delivered"],
+    ["Cancelled", "Cancelled"],
+  ];
+  const actionBtn = "flex items-center justify-center gap-1.5 text-[12px] font-semibold rounded-lg py-2 cursor-pointer active:opacity-80";
+  return (
+    <div className="space-y-3.5 max-w-3xl">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-1 px-1 py-0.5">
+        {pills.map(([id, label]) => {
+          const sel = statusFilter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setStatusFilter(id)}
+              className={`shrink-0 whitespace-nowrap text-[12px] font-semibold px-3 py-1.5 rounded-full cursor-pointer ${
+                sel ? "bg-black text-white dark:bg-white dark:text-black" : "ios-card-bg ios-secondary"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {filteredOrders.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 pt-10 ios-secondary">
+          <Package className="w-[42px] h-[42px]" strokeWidth={1.5} />
+          <p className="text-[16px] font-medium">No orders in this state</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredOrders.map((ord) => {
+            const id = ord.orderId || ord.id;
+            const status = ord.status || ORDER_STATUS.PLACED;
+            const hasRider = !!ord.driverId && !!ord.driverName;
+            const finished = status === ORDER_STATUS.DELIVERED || status === ORDER_STATUS.CANCELLED;
+            const packing = status === ORDER_STATUS.PACKED || status === "Packing";
+            const awaitingPickup = packing && hasRider;
+            const stage = IOS_STAGE[status] || IOS_STAGE[ORDER_STATUS.PLACED];
+            const items = ord.items || [];
+            const total = Math.round(Number(ord.totalAmount ?? ord.total ?? ord.grandTotal ?? 0) || 0);
+            const reason = ord.rejectionReason || ord.cancelReason;
+            const platform = ord.platform ? String(ord.platform) : "";
+            const from = platform ? (platform.toLowerCase() === "web" ? "the website" : `the ${platform} app`) : null;
+            const cancelBtn = (
+              <button
+                type="button"
+                onClick={() => onStatusChange(id, ORDER_STATUS.CANCELLED, ord)}
+                className={`${actionBtn} px-2.5 text-[#FF3B30] bg-[#FF3B30]/[0.12]`}
+              >
+                <XCircle className="w-3.5 h-3.5" /> Cancel
+              </button>
+            );
+            return (
+              <div key={id} className="ios-card-bg rounded-[14px] p-3.5 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[14px] font-bold">#{String(id).slice(0, 8).toUpperCase()}</span>
+                  <span className="text-[12px] font-medium ios-secondary">{iosPlacedTime(ord)}</span>
+                  <span className="flex-1" />
+                  <span
+                    className="text-[11px] font-bold text-white px-2 py-1 rounded-full whitespace-nowrap"
+                    style={{ backgroundColor: awaitingPickup ? "#AF52DE" : stage.color }}
+                  >
+                    {awaitingPickup ? "Rider assigned" : stage.label}
+                  </span>
+                </div>
+
+                {hasRider && !finished && (
+                  <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[#AF52DE]">
+                    <Bike className="w-4 h-4" />
+                    {awaitingPickup ? `${ord.driverName} is coming to collect it` : `${ord.driverName} is on the way`}
+                  </p>
+                )}
+
+                <p className="text-[13px] ios-secondary line-clamp-2">{orderAddress(ord, "No address")}</p>
+                {from && <p className="text-[12px] font-medium ios-secondary">Ordered from {from}</p>}
+
+                <div className="flex items-center">
+                  <span className="text-[14px] font-bold">
+                    {items.length} items • ₹{total}
+                  </span>
+                  <span className="flex-1" />
+                  <button type="button" onClick={() => onOpen(id)} className="text-[12px] font-semibold text-[#FF9500] cursor-pointer">
+                    Details
+                  </button>
+                </div>
+
+                {status === ORDER_STATUS.PLACED && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onStatusChange(id, ORDER_STATUS.PACKED, ord);
+                        onOpen(id);
+                      }}
+                      className={`${actionBtn} flex-1 text-white bg-[#007AFF]`}
+                    >
+                      <Package className="w-3.5 h-3.5" /> Start Packing
+                    </button>
+                    {cancelBtn}
+                  </div>
+                )}
+                {packing && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onStatusChange(id, ORDER_STATUS.OUT_FOR_DELIVERY, ord)}
+                      className={`${actionBtn} flex-1 text-white bg-[#AF52DE]`}
+                    >
+                      <Bike className="w-3.5 h-3.5" /> {awaitingPickup ? "Change rider" : "Pick a rider"}
+                    </button>
+                    {cancelBtn}
+                  </div>
+                )}
+                {status === ORDER_STATUS.OUT_FOR_DELIVERY && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onStatusChange(id, ORDER_STATUS.DELIVERED, ord)}
+                      className={`${actionBtn} flex-1 text-white bg-[#34C759]`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Delivered
+                    </button>
+                    {cancelBtn}
+                  </div>
+                )}
+
+                {status === ORDER_STATUS.CANCELLED && reason && (
+                  <div className="flex items-start gap-1.5 p-2 rounded-lg bg-[#FF3B30]/[0.08] text-[#FF3B30]">
+                    <XOctagon className="w-3 h-3 mt-0.5 shrink-0" />
+                    <span className="text-[11.5px] font-medium line-clamp-2">Reason: {reason}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* The website's extra order views and the GST bill. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-[13px] font-semibold">
+        <button type="button" onClick={onShowTable} className="text-[#FF5B00] cursor-pointer">Table view</button>
+        <button type="button" onClick={onShowBoard} className="text-[#FF5B00] cursor-pointer">Board view</button>
+        {onOpenGstModal && (
+          <button type="button" onClick={onOpenGstModal} className="text-[#FF5B00] cursor-pointer">GST bill</button>
+        )}
+      </div>
     </div>
   );
 }

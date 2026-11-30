@@ -856,3 +856,37 @@ textarea:focus-visible,
 .spot-drift { animation: spotDrift var(--spot-t, 9s) linear infinite; animation-delay: var(--spot-d, 0s); }
 .spot-sheen { animation: spotSheen 3.2s ease-in-out infinite; }
 .spot-glow { animation: spotGlow 2.6s ease-in-out infinite; }
+
+/* ---- Admin console: the iOS admin app's look (system grouped colours) ---- */
+.ios-admin {
+  --ios-page: #F2F2F7;
+  --ios-card: #FFFFFF;
+  --ios-fill: rgba(118, 118, 128, 0.12);
+  --ios-label: #000000;
+  --ios-secondary: rgba(60, 60, 67, 0.6);
+  --ios-separator: rgba(60, 60, 67, 0.18);
+  --ios-brand: #FF5B00;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  background: var(--ios-page);
+  color: var(--ios-label);
+}
+.ios-admin.dark {
+  --ios-page: #000000;
+  --ios-card: #1C1C1E;
+  --ios-fill: rgba(118, 118, 128, 0.24);
+  --ios-label: #FFFFFF;
+  --ios-secondary: rgba(235, 235, 245, 0.6);
+  --ios-separator: rgba(84, 84, 88, 0.65);
+}
+.ios-admin .ios-card {
+  background: var(--ios-card);
+  border: 1px solid var(--ios-separator);
+  border-radius: 16px;
+}
+.ios-admin .ios-secondary { color: var(--ios-secondary); }
+.ios-admin .ios-page-bg { background: var(--ios-page); }
+.ios-admin .ios-card-bg { background: var(--ios-card); }
+.ios-admin .ios-fill-bg { background: var(--ios-fill); }
+.ios-admin .ios-hairline { border-color: var(--ios-separator); }
+.ios-admin .ios-grid { stroke: var(--ios-separator); stroke-width: 1; }
+.ios-admin .ios-axis { fill: var(--ios-secondary); font-size: 11px; }

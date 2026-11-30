@@ -93,12 +93,15 @@ export function canUse(access, section) {
 export function canOpenTab(access, tabId) {
   if (!access) return false;
   if (access.full) return true;
+  // Home shows orders and sales, as in the iPhone admin (AdminTab.isAllowed).
+  if (tabId === "home") return access.sections.includes("orders") || access.sections.includes("analytics");
   const section = TAB_SECTION[tabId];
   return section ? access.sections.includes(section) : false;
 }
 
-/** The screen to start on: Orders when allowed, otherwise the first allowed one. */
+/** The screen to start on: Home when allowed (as in the iPhone admin), otherwise the first allowed one. */
 export function firstTab(access) {
+  if (canOpenTab(access, "home")) return "home";
   if (canOpenTab(access, "orders")) return "orders";
   const order = ["drivers", "inventory", "restock", "analytics", "notify", "offers", "spotlight", "settings", "partners"];
   return order.find((tab) => canOpenTab(access, tab)) || "orders";

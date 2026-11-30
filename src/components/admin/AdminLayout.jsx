@@ -1,49 +1,168 @@
 import React, { useState } from "react";
 import Head from "next/head";
-import Link from "next/link";
 import {
-  Users,
+  House,
   Package,
-  Boxes,
+  LayoutGrid,
+  Bike,
   BarChart3,
-  Camera,
-  ArrowDownToLine,
-  Tag,
+  Megaphone,
+  CirclePlus,
+  Building2,
   Sparkles,
-  Barcode,
-  FileSpreadsheet,
-  ListChecks,
   Store,
+  CircleArrowDown,
+  FileText,
+  Tag,
+  Barcode,
+  ListChecks,
+  Images,
+  Wand2,
+  ShoppingCart,
+  LogOut,
+  BellRing,
+  BellOff,
   Sun,
   Moon,
+  RotateCcw,
   Volume2,
-  VolumeX,
-  ExternalLink,
-  LogOut,
-  Menu,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   X,
   Bell,
-  Search,
-  CheckCircle2,
-  AlertTriangle,
-  Truck,
-  Building2,
-  Images,
+  Columns2,
   Crown,
-  LayoutGrid,
-  Megaphone,
-  BellRing,
   UserCog,
-  ChevronDown,
-  RotateCcw,
+  Users,
 } from "lucide-react";
 import { canOpenTab, FULL_ACCESS } from "../../lib/adminAccess";
+
+/* The console is laid out like the iOS admin app (AdminDashboardView.swift):
+   sections down the side ("Every day", then "More", folded until opened), the
+   chosen one on the right under a large title and one plain line saying what
+   the page is for, and the order sound and Open/Closed pill top right. On a
+   phone the list comes first and each section opens over it, with "‹ Admin"
+   to go back — the same as on the iPhone.
+
+   The headings are the iPhone app's (Today, Products & stock, Customers &
+   offers, Shop). Screens the iPhone app doesn't have (All items, Partners)
+   come last in their heading, and the barcode and photo tools wait under
+   "Tools", folded until opened, so nothing the website could do is lost.
+   Only the screens this account may open are listed (src/lib/adminAccess.js). */
+
+/** Every section: its words and icon as in the iOS app's AdminTab. */
+export const ADMIN_SECTIONS = {
+  home: { label: "Home", icon: House, group: "today", explanation: "How the shop is doing today, and what needs doing now." },
+  orders: {
+    label: "Orders",
+    icon: Package,
+    group: "today",
+    explanation: "New orders show up here. Pack them, then give them to a rider.",
+  },
+  drivers: { label: "Riders", icon: Bike, group: "today", explanation: "The people who deliver your orders." },
+
+  inventory: {
+    label: "Stock",
+    icon: LayoutGrid,
+    group: "products",
+    explanation: "How many of each item you have. Tap − or + to change the number.",
+  },
+  restock: {
+    label: "Restock requests",
+    icon: BellRing,
+    group: "products",
+    explanation:
+      "Out-of-stock items shoppers asked for with \"Notify me\", most wanted first. Restock them, then tell them it's back.",
+  },
+  "add-product": { label: "Add an item", icon: CirclePlus, group: "products", explanation: "Put a new item in the shop." },
+  distributors: {
+    label: "Distributors",
+    icon: Building2,
+    group: "products",
+    explanation: "The people and companies you buy stock from.",
+  },
+  "batch-inward": {
+    label: "Add many at once",
+    icon: CircleArrowDown,
+    group: "products",
+    explanation: "Got a delivery of stock? Add it for many items at once.",
+  },
+  csv: { label: "Import CSV", icon: FileText, group: "products", explanation: "Add or update many items from a file." },
+  catalogue: { label: "All items", icon: Tag, group: "products", explanation: "Every item in the shop, to change or remove." },
+
+  notify: {
+    label: "Notify & cart reminders",
+    icon: Megaphone,
+    group: "customers",
+    explanation:
+      "Send one notification to every customer with the app: offers, new items, shop news. Remind shoppers who left items in their cart.",
+  },
+  offers: { label: "Discounts", icon: Sparkles, group: "customers", explanation: "Coupon codes your customers can use." },
+  spotlight: {
+    label: "Special tab",
+    icon: Crown,
+    group: "customers",
+    explanation: "A gold tab on the home screen with your own groups and items, like a festive collection.",
+  },
+
+  analytics: {
+    label: "Sales & analytics",
+    icon: BarChart3,
+    group: "shop",
+    explanation: "Sales and orders delivered, day by day, every item sold, and everything since the first order.",
+  },
+  settings: {
+    label: "Shop settings",
+    icon: Store,
+    group: "shop",
+    explanation: "Open or close the shop, and set the fees and the extra charge for rain or a rush.",
+  },
+  team: {
+    label: "Team",
+    icon: UserCog,
+    group: "shop",
+    explanation: "Who else can open this admin, and what each of them can use.",
+  },
+  partners: { label: "Partners", icon: Users, group: "shop", explanation: "Other shops on DASHit." },
+
+  // Website-only tools.
+  importer: {
+    label: "Find by barcode",
+    icon: Barcode,
+    group: "tools",
+    explanation: "Scan or type a barcode to find the item and add it.",
+  },
+  "catalog-pick": {
+    label: "Pick from product list",
+    icon: ListChecks,
+    group: "tools",
+    explanation: "Choose items from a ready list of products to add to the shop.",
+  },
+  "photo-review": { label: "Check photos", icon: Images, group: "tools", explanation: "Look over item photos and fix the wrong ones." },
+  "shelf-fix": { label: "Fix shelves", icon: LayoutGrid, group: "tools", explanation: "Put items in the right category." },
+  enricher: {
+    label: "Find photos automatically",
+    icon: Wand2,
+    group: "tools",
+    explanation: "Look up photos and details for items that are missing them.",
+  },
+};
+
+const GROUPS = [
+  { id: "today", label: "Today" },
+  { id: "products", label: "Products & stock" },
+  { id: "customers", label: "Customers & offers" },
+  { id: "shop", label: "Shop" },
+  { id: "tools", label: "Tools", collapsible: true },
+];
+
+const BRAND = "#FF5B00";
 
 export default function AdminLayout({
   activeTab,
   setActiveTab,
   isStoreOpen,
-  currentCloseReason,
   onToggleStoreClick,
   /** Which sections this account may use; screens it may not are left out of the menu. */
   access = FULL_ACCESS,
@@ -56,537 +175,324 @@ export default function AdminLayout({
   onClearCache,
   activeOrdersCount = 0,
   lowStockCount = 0,
-  catalogueCount = 0,
-  distributorsCount = 0,
   newOrderAlert = null,
   onDismissNewOrderAlert,
   toastMessage = null,
   onDismissToast,
   children,
 }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  /* Labels are the words a shopkeeper uses, not warehouse software jargon.
-     Grouped by job, the same as the iPhone admin app: today's work, the
-     products and stock, reaching customers (messages, cart reminders,
-     discounts, the special tab), and the shop itself. The rarely used tools
-     wait under "Tools", folded away until it's opened (or until one of its
-     screens is the one showing). */
-  const allNavItems = [
-    {
-      group: "Today",
-      items: [
-        {
-          id: "orders",
-          label: "Orders",
-          icon: Package,
-          badge: activeOrdersCount > 0 ? activeOrdersCount : null,
-          badgeColor: "bg-[#FF5B00] text-white",
-        },
-        { id: "drivers", label: "Riders", icon: Truck },
-      ],
-    },
-    {
-      group: "Products & stock",
-      items: [
-        {
-          id: "inventory",
-          label: "Stock",
-          icon: Boxes,
-          badge: lowStockCount > 0 ? `${lowStockCount} low` : null,
-          badgeColor: "bg-amber-500 text-slate-950",
-        },
-        {
-          id: "catalogue",
-          label: "All items",
-          icon: Tag,
-          badge: catalogueCount > 0 ? `${catalogueCount}` : null,
-          badgeColor: "bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300",
-        },
-        { id: "restock", label: "Restock requests", icon: BellRing },
-        { id: "add-product", label: "Add an item", icon: Camera },
-        { id: "batch-inward", label: "Add many at once", icon: ArrowDownToLine },
-        {
-          id: "distributors",
-          label: "Distributors",
-          icon: Building2,
-          badge: distributorsCount > 0 ? `${distributorsCount}` : null,
-          badgeColor: "bg-blue-500/15 text-blue-500 dark:text-blue-400 font-bold",
-        },
-      ],
-    },
-    {
-      group: "Customers & offers",
-      items: [
-        { id: "notify", label: "Notify & cart reminders", icon: Megaphone },
-        { id: "offers", label: "Discounts", icon: Sparkles },
-        { id: "spotlight", label: "Special tab", icon: Crown },
-      ],
-    },
-    {
-      group: "Shop",
-      items: [
-        { id: "analytics", label: "Sales & analytics", icon: BarChart3 },
-        { id: "settings", label: "Shop settings", icon: Store },
-        { id: "partners", label: "Partners", icon: Users },
-        { id: "team", label: "Team", icon: UserCog },
-      ],
-    },
-    {
-      group: "Tools",
-      collapsible: true,
-      items: [
-        { id: "importer", label: "Find by barcode", icon: Barcode },
-        { id: "catalog-pick", label: "Pick from product list", icon: ListChecks },
-        { id: "csv", label: "Import CSV", icon: FileSpreadsheet },
-        { id: "photo-review", label: "Check photos", icon: Images },
-        { id: "shelf-fix", label: "Fix shelves", icon: LayoutGrid },
-        { id: "enricher", label: "Find photos automatically", icon: Sparkles },
-      ],
-    },
-  ];
-
-  // Only the screens this account may open; a group with none left is dropped.
-  const navItems = allNavItems
-    .map((grp) => ({ ...grp, items: grp.items.filter((item) => canOpenTab(access, item.id)) }))
-    .filter((grp) => grp.items.length > 0);
-
+  /* Phone: the section list is the first screen, like the iPhone app. */
+  const [phoneListOpen, setPhoneListOpen] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
-  const isGroupOpen = (grp) => !grp.collapsible || moreOpen || grp.items.some((item) => item.id === activeTab);
-  const groupItems = (grp) => (isGroupOpen(grp) ? grp.items : []);
+  /* Wide screens: the side list can be hidden, like iPad's sidebar button. */
+  const [sidebarHidden, setSidebarHidden] = useState(false);
 
-  /** The group's heading; "Tools" is a button that folds its list open or shut. */
-  const groupHeading = (grp, className) =>
-    grp.collapsible ? (
-      <button
-        type="button"
-        onClick={() => setMoreOpen((open) => !open)}
-        aria-expanded={isGroupOpen(grp)}
-        className={`${className} w-full flex items-center justify-between cursor-pointer hover:text-slate-700 dark:hover:text-zinc-200`}
-      >
-        <span>{grp.group}</span>
-        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isGroupOpen(grp) ? "rotate-180" : ""}`} />
-      </button>
-    ) : (
-      <span className={className}>{grp.group}</span>
-    );
+  const section = ADMIN_SECTIONS[activeTab] || ADMIN_SECTIONS.home;
+  const isHome = activeTab === "home";
 
-  const handleNavClick = (id) => {
+  const open = (id) => {
     setActiveTab(id);
-    setMobileMenuOpen(false);
+    setPhoneListOpen(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   };
 
+  const badgeFor = (id) => {
+    if (id === "orders" && activeOrdersCount > 0)
+      return { text: `${activeOrdersCount}`, style: { backgroundColor: BRAND, color: "#fff" } };
+    if (id === "inventory" && lowStockCount > 0)
+      return { text: `${lowStockCount} low`, style: { backgroundColor: "#FFCC00", color: "#000" } };
+    return null;
+  };
+
+  const storeDot = isStoreOpen ? "#34C759" : "#FF3B30";
+
+  /* ---------------------------------------------------------------- side list */
+  const sideList = (phone) => (
+    <nav className={`${phone ? "px-4" : "px-3"} pb-6 space-y-6`} aria-label="Admin sections">
+      {/* Wordmark and whether the shop is open */}
+      <div className="px-2 pt-1">
+        <div className="text-[26px] font-black tracking-tight leading-none">
+          DASH<span style={{ color: BRAND }}>IT</span>
+        </div>
+        <div className="flex items-center gap-1.5 mt-2">
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: storeDot }} />
+          <span className="text-[14px] font-semibold" style={{ color: storeDot }}>
+            {isStoreOpen ? "Shop is open" : "Shop is closed"}
+          </span>
+        </div>
+      </div>
+
+      {GROUPS.map((grp) => {
+        // Only the screens this account may open; a heading with none left is dropped.
+        const ids = Object.keys(ADMIN_SECTIONS).filter(
+          (id) => ADMIN_SECTIONS[id].group === grp.id && canOpenTab(access, id)
+        );
+        if (ids.length === 0) return null;
+        const expanded = !grp.collapsible || moreOpen || ids.includes(activeTab);
+        return (
+          <div key={grp.id}>
+            {grp.collapsible ? (
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={expanded}
+                className="w-full flex items-center justify-between px-2 mb-1 text-[13px] font-semibold ios-secondary cursor-pointer"
+              >
+                <span>{grp.label}</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${expanded ? "" : "-rotate-90"}`}
+                  style={{ color: BRAND }}
+                  strokeWidth={2.5}
+                />
+              </button>
+            ) : (
+              <p className="px-2 mb-1 text-[13px] font-semibold ios-secondary">{grp.label}</p>
+            )}
+            {expanded && (
+              <div className={phone ? "ios-card-bg rounded-xl overflow-hidden" : "space-y-0.5"}>
+                {ids.map((id, i) => {
+                  const s = ADMIN_SECTIONS[id];
+                  const Icon = s.icon;
+                  const selected = !phone && activeTab === id;
+                  const badge = badgeFor(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => open(id)}
+                      aria-current={activeTab === id ? "page" : undefined}
+                      className={`w-full flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                        phone ? `px-4 py-3 ${i > 0 ? "border-t ios-hairline" : ""}` : "px-2.5 py-2.5 rounded-[10px]"
+                      } ${selected ? "text-white" : phone ? "active:bg-black/5 dark:active:bg-white/10" : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"}`}
+                      style={selected ? { backgroundColor: BRAND } : undefined}
+                    >
+                      <Icon
+                        className="w-[22px] h-[22px] shrink-0"
+                        style={{ color: selected ? "#fff" : BRAND }}
+                        strokeWidth={2.25}
+                      />
+                      <span className="flex-1 min-w-0 truncate text-[17px] font-semibold">
+                        {s.label}
+                      </span>
+                      {badge && (
+                        <span
+                          className="text-[12px] font-extrabold px-2 py-[3px] rounded-full shrink-0"
+                          style={selected ? { backgroundColor: "#fff", color: BRAND } : badge.style}
+                        >
+                          {badge.text}
+                        </span>
+                      )}
+                      {phone && <ChevronRight className="w-4 h-4 shrink-0 ios-secondary" strokeWidth={2.5} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Open the shop and sign out, as in the iOS app; then the website's own extras. */}
+      <div className={phone ? "ios-card-bg rounded-xl overflow-hidden" : "space-y-0.5"}>
+        <a
+          href="/shop"
+          target="_blank"
+          rel="noreferrer"
+          className={`w-full flex items-center gap-3 font-semibold text-[16px] ${phone ? "px-4 py-3" : "px-2.5 py-2.5 rounded-[10px] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"}`}
+          style={{ color: BRAND }}
+        >
+          <ShoppingCart className="w-[20px] h-[20px]" strokeWidth={2.25} />
+          Open the shop
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("Sign out of DASHit Admin?")) onSignOut();
+          }}
+          className={`w-full flex items-center gap-3 font-semibold text-[16px] text-[#FF3B30] cursor-pointer ${phone ? "px-4 py-3" : "px-2.5 py-2.5 rounded-[10px] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"}`}
+        >
+          <LogOut className="w-[20px] h-[20px]" strokeWidth={2.25} />
+          Sign out
+        </button>
+      </div>
+
+      <div>
+        <p className="px-2 mb-1 text-[13px] font-semibold ios-secondary">This website</p>
+        <div className={phone ? "ios-card-bg rounded-xl overflow-hidden" : "space-y-0.5"}>
+          {[
+            { label: darkMode ? "Light mode" : "Dark mode", icon: darkMode ? Sun : Moon, onClick: toggleDarkMode },
+            { label: "Test the order sound", icon: Volume2, onClick: onTestChime },
+            onClearCache && { label: "Clear cache", icon: RotateCcw, onClick: onClearCache },
+          ]
+            .filter(Boolean)
+            .map((row) => (
+              <button
+                key={row.label}
+                type="button"
+                onClick={row.onClick}
+                className={`w-full flex items-center gap-3 text-[15px] font-medium cursor-pointer ${phone ? "px-4 py-3" : "px-2.5 py-2 rounded-[10px] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"}`}
+              >
+                <row.icon className="w-[18px] h-[18px] ios-secondary" strokeWidth={2.25} />
+                {row.label}
+              </button>
+            ))}
+        </div>
+      </div>
+    </nav>
+  );
+
+  /* ---------------------------------------------------------------- toolbar */
+  const toolbar = (
+    <div className="flex items-center gap-2 shrink-0">
+      <button
+        type="button"
+        onClick={onToggleSound}
+        title={soundEnabled ? "Order sound on" : "Order sound off"}
+        aria-label={soundEnabled ? "Order sound on" : "Order sound off"}
+        className="w-9 h-9 flex items-center justify-center rounded-full cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+        style={{ color: BRAND }}
+      >
+        {soundEnabled ? <BellRing className="w-[20px] h-[20px]" strokeWidth={2.25} /> : <BellOff className="w-[20px] h-[20px]" strokeWidth={2.25} />}
+      </button>
+      {onToggleStoreClick && (
+      <button
+        type="button"
+        onClick={onToggleStoreClick}
+        aria-label={isStoreOpen ? "Shop is open. Change" : "Shop is closed. Change"}
+        className="flex items-center gap-1.5 px-2.5 py-[5px] rounded-full text-[14px] font-bold cursor-pointer whitespace-nowrap"
+        style={{ color: storeDot, backgroundColor: `${storeDot}1F` }}
+      >
+        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: storeDot }} />
+        {isStoreOpen ? "Open" : "Closed"}
+      </button>
+      )}
+    </div>
+  );
+
   return (
-    /* Phones and tablets scroll the document itself. The console used to pin
-       itself to the viewport height and scroll an inner <main> instead, which is
-       fragile on a phone browser — the address bar resize, the on-screen
-       keyboard and a flick that starts on any non-scrolling child all leave the
-       page looking frozen. The fixed two-pane layout is kept from `lg` up, where
-       a sidebar plus its own scroll region is the right shape. */
-    <div
-      className={`min-h-screen lg:h-screen lg:h-[100dvh] lg:max-h-screen lg:overflow-hidden font-sans flex flex-col transition-colors ${
-        darkMode ? "dark bg-[#0D0E12] text-zinc-100" : "bg-[#F4F6F9] text-slate-900"
-      }`}
-    >
+    <div className={`ios-admin min-h-screen lg:h-screen lg:h-[100dvh] lg:overflow-hidden flex flex-col ${darkMode ? "dark" : ""}`}>
       <Head>
-        <title>DASHIT Partner Console</title>
+        <title>DASHit Admin</title>
         <link rel="icon" type="image/png" href="/favicon-light.png" media="(prefers-color-scheme: light)" />
         <link rel="icon" type="image/png" href="/favicon-dark.png" media="(prefers-color-scheme: dark)" />
         <link rel="shortcut icon" href="/favicon.ico" />
       </Head>
 
-      {/* 1. TOP EXECUTIVE NAVBAR (iOS Frosted Glass) */}
-      <header
-        className={`shrink-0 sticky top-0 z-40 border-b px-4 sm:px-6 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-2.5 flex items-center justify-between transition-all backdrop-blur-xl shadow-xs ${
-          darkMode ? "bg-[#12141A]/85 border-zinc-800 text-white" : "bg-white/85 border-slate-200/80 text-slate-900"
-        }`}
-      >
-        <div className="flex items-center space-x-3 min-w-0">
-          {/* Mobile Hamburger */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-1.5 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-
-          {/* Logo & Hub Branding */}
-          <div className="flex items-center space-x-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center p-1 shadow-xs">
-              <img
-                src={darkMode ? "/dashit-app-icon-white.png" : "/dashit-app-icon.png"}
-                alt="DASHIT"
-                className="w-full h-full object-contain rounded-lg"
-              />
-            </div>
-            <div>
-              <div className="flex items-baseline space-x-2">
-                <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-white">
-                  DASH<span className="text-[#FF5B00]">IT</span>
-                </span>
-                <span className="text-[11px] font-medium text-slate-400 hidden sm:inline">
-                  Store console
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 font-normal hidden sm:block">
-                Anantnag
+      {/* New order: a strip across the top until it's seen. */}
+      {newOrderAlert && (
+        <div className="shrink-0 z-50 text-white px-4 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-2.5" style={{ backgroundColor: BRAND }}>
+          <div className="max-w-5xl mx-auto flex items-center gap-3">
+            <Bell className="w-5 h-5 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[15px] font-bold truncate">New order #{newOrderAlert.orderId || ""}</p>
+              <p className="text-[13px] opacity-90 truncate">
+                ₹{newOrderAlert.totalAmount || newOrderAlert.total || 0} · {newOrderAlert.customerName || "Customer"} ·{" "}
+                {newOrderAlert.items?.length || 1} items
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* Center / Right Executive Actions.
-            `shrink-0` keeps the store control on screen: the row used to be
-            allowed to compress, so on a phone the brand block pushed the store
-            button past the right edge where it could not be tapped at all. */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/*
-            Says what pressing it does, and the label is never hidden.
-            It previously read "Store Open (10m Active)" behind `hidden xs:inline`
-            — and `xs` is not a breakpoint in this project's Tailwind config, so
-            that label never rendered at any width. The control was an unlabelled
-            coloured dot, which is why the store could not be opened.
-          */}
-          {onToggleStoreClick && (
-          <button
-            type="button"
-            onClick={onToggleStoreClick}
-            title={isStoreOpen ? "Stop accepting orders" : "Start accepting orders"}
-            className={`flex items-center gap-2 pl-3 pr-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              isStoreOpen
-                ? darkMode
-                  ? "border-zinc-700 text-zinc-100 hover:bg-zinc-800"
-                  : "border-slate-300 text-slate-800 hover:bg-slate-50"
-                : "border-transparent bg-[#FF5B00] text-white hover:bg-[#E04E00]"
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isStoreOpen ? "bg-emerald-500" : "bg-white"
-              }`}
-            />
-            <span>{isStoreOpen ? "Close store" : "Open store"}</span>
-          </button>
-          )}
-
-          {/* Audio Chime Button & Quick Test — desktop only, to leave the phone
-              header room for the control that actually matters. */}
-          <div className="hidden md:flex items-center space-x-1">
             <button
               type="button"
-              onClick={onToggleSound}
-            title={soundEnabled ? "Audio Chime Active (Click to mute)" : "Audio Chime Muted (Click to enable)"}
-            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-              darkMode
-                ? "border-zinc-700 hover:bg-zinc-800 " + (soundEnabled ? "text-zinc-100" : "text-zinc-500")
-                : "border-slate-200 hover:bg-slate-50 " + (soundEnabled ? "text-slate-700" : "text-slate-400")
-            }`}
-          >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onTestChime}
-              title="Test order alert sound"
-              className="hidden md:inline-flex text-[10px] font-black uppercase tracking-wider px-2 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              onClick={() => {
+                open("orders");
+                onDismissNewOrderAlert();
+              }}
+              className="bg-white font-bold text-[14px] px-3.5 py-1.5 rounded-full cursor-pointer"
+              style={{ color: BRAND }}
             >
-              Test
+              Go to orders
             </button>
-          </div>
-
-          {/* Dark / Light Mode Switcher */}
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-              darkMode
-                ? "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
-          {/* Clear cache: this screen reloads fresh, and so does every customer's
-              open website. A phone's top bar has no room for it, so there it is
-              in the menu. */}
-          {onClearCache && (
-            <button
-              type="button"
-              onClick={onClearCache}
-              title="Clear cache: reload this screen and refresh the website for every customer"
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                darkMode
-                  ? "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Clear cache</span>
+            <button type="button" onClick={onDismissNewOrderAlert} aria-label="Dismiss" className="p-1 cursor-pointer">
+              <X className="w-4 h-4" />
             </button>
-          )}
-
-          {/* Customer Storefront External Link */}
-          <Link
-            href="/shop"
-            target="_blank"
-            className={`p-2 rounded-lg border transition-colors hidden sm:flex items-center text-slate-500 hover:text-slate-900 dark:hover:text-white ${
-              darkMode ? "border-zinc-700 hover:bg-zinc-800" : "border-slate-200 hover:bg-slate-50"
-            }`}
-            title="Open Customer Storefront"
-          >
-            <ExternalLink className="w-4 h-4" />
-          </Link>
-
-          {/* Admin Sign Out */}
-          <button
-            type="button"
-            onClick={onSignOut}
-            title="Sign Out of Admin Console"
-            className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* 2. REALTIME INCOMING ORDER ALERT STRIP */}
-      {newOrderAlert && (
-        <div className="shrink-0 bg-[#181B24] border-b border-[#FF5B00] text-white px-4 py-2.5 shadow-md animate-in slide-in-from-top-2">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 rounded-full bg-[#FF5B00] text-white flex items-center justify-center shrink-0">
-                <Bell className="w-4 h-4" />
-              </div>
-              <div>
-                <span className="font-black text-xs sm:text-sm uppercase tracking-wide block">
-                  New Order Received · #{newOrderAlert.orderId || "DSH"}
-                </span>
-                <span className="text-xs text-slate-300 font-medium">
-                  ₹{newOrderAlert.totalAmount || newOrderAlert.total || 0} · {newOrderAlert.customerName || "Customer"} ({newOrderAlert.items?.length || 1} items)
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("orders");
-                  onDismissNewOrderAlert();
-                }}
-                className="bg-white text-slate-900 hover:bg-slate-100 font-black text-xs px-3.5 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer"
-              >
-                Dispatch Now
-              </button>
-              <button
-                type="button"
-                onClick={onDismissNewOrderAlert}
-                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
           </div>
         </div>
       )}
 
-      {/* 3. MAIN DASHBOARD BODY (Metis-Style Layout: Sidebar + Content) */}
-      <div className="flex-1 flex lg:overflow-hidden min-h-0">
-        {/* LEFT SIDEBAR (Desktop) */}
-        <aside
-          className={`w-64 border-r hidden lg:flex flex-col justify-between shrink-0 min-h-0 transition-colors ${
-            darkMode ? "bg-[#12141A] border-zinc-800" : "bg-white border-slate-200"
-          }`}
-        >
-          {/* Navigation Links */}
-          <div className="p-4 space-y-6 overflow-y-auto min-h-0 flex-1 admin-scroll">
-            {navItems.map((grp, idx) => (
-              <div key={idx} className="space-y-1">
-                {groupHeading(grp, "text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400 px-3 block mb-1.5")}
+      <div className="flex-1 flex min-h-0 lg:overflow-hidden">
+        {/* WIDE: the side list */}
+        {!sidebarHidden && (
+          <aside className="hidden lg:flex flex-col w-[320px] shrink-0 border-r ios-hairline ios-page-bg min-h-0">
+            <div className="h-[52px] shrink-0 flex items-center justify-between px-4">
+              <button
+                type="button"
+                onClick={() => setSidebarHidden(true)}
+                aria-label="Hide the side list"
+                className="p-1.5 rounded-lg cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                style={{ color: BRAND }}
+              >
+                <Columns2 className="w-5 h-5" strokeWidth={2.25} />
+              </button>
+              <span className="text-[17px] font-semibold">Admin</span>
+              <span className="w-8" />
+            </div>
+            <div className="flex-1 overflow-y-auto min-h-0 admin-scroll">{sideList(false)}</div>
+          </aside>
+        )}
 
-                {groupItems(grp).map((item) => {
-                  const isActive = activeTab === item.id;
-                  const Icon = item.icon;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? "bg-gradient-to-r from-[#FF5B00] to-[#E04800] text-white shadow-sm font-black"
-                          : darkMode
-                          ? "text-zinc-400 hover:bg-zinc-800/60 hover:text-white"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <div className="flex items-center space-x-2.5">
-                        <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-slate-400 dark:text-zinc-400"}`} />
-                        <span>{item.label}</span>
-                      </div>
-
-                      {item.badge && (
-                        <span className={`text-[10px] font-black px-2 py-0.2 rounded-full ${item.badgeColor}`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom Admin User Tile */}
-          <div
-            className={`p-3.5 border-t flex items-center justify-between ${
-              darkMode ? "border-zinc-800 bg-[#0E1015]" : "border-slate-200 bg-slate-50"
-            }`}
-          >
-            <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#FF5B00] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-xs">
-                A
-              </div>
-              <div className="min-w-0">
-                <span className="font-bold text-xs text-slate-900 dark:text-white block truncate">
-                  Store Admin
-                </span>
-                <span className="text-[10px] text-slate-400 block truncate">
-                  admin@dashit.in
-                </span>
+        {/* PHONE: the section list, first */}
+        {phoneListOpen && (
+          <div className="lg:hidden flex-1 min-w-0 ios-page-bg">
+            <div className="sticky top-0 z-30 ios-page-bg pt-[calc(env(safe-area-inset-top,0px)+8px)]">
+              <div className="h-11 flex items-center justify-center px-4 relative">
+                <span className="text-[17px] font-semibold">Admin</span>
+                <div className="absolute right-3">{toolbar}</div>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={onSignOut}
-              title="Sign Out"
-              className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </aside>
-
-        {/* MOBILE SIDEBAR DRAWER */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 flex">
-            <div
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div
-              className={`relative w-72 max-w-[80vw] h-full p-4 pt-[calc(env(safe-area-inset-top,0px)+16px)] pb-[max(20px,calc(12px+env(safe-area-inset-bottom,16px)))] flex flex-col justify-between shadow-2xl z-10 ${
-                darkMode ? "bg-[#12141A] text-white" : "bg-white text-slate-900"
-              }`}
-            >
-              <div className="space-y-6 overflow-y-auto min-h-0 flex-1 admin-scroll">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200/50">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-black text-base">
-                      DASH<span className="text-[#FF5B00]">IT</span> Menu
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 text-slate-400"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {navItems.map((grp, idx) => (
-                  <div key={idx} className="space-y-1">
-                    {groupHeading(grp, "text-[10px] font-black uppercase tracking-wider text-slate-400 px-2 block mb-1")}
-                    {groupItems(grp).map((item) => {
-                      const isActive = activeTab === item.id;
-                      const Icon = item.icon;
-
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleNavClick(item.id)}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            isActive
-                              ? "bg-[#181B24] text-white"
-                              : "text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                          }`}
-                        >
-                          <div className="flex items-center space-x-2.5">
-                            <Icon className={`w-4 h-4 ${isActive ? "text-[#FF5B00]" : "text-slate-400"}`} />
-                            <span>{item.label}</span>
-                          </div>
-                          {item.badge && (
-                            <span className={`text-[10px] font-black px-2 py-0.2 rounded-full ${item.badgeColor}`}>
-                              {item.badge}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-
-              {onClearCache && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onClearCache();
-                  }}
-                  className="sm:hidden w-full flex items-center space-x-2.5 px-3 py-2.5 mb-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4 text-slate-400" />
-                  <span>Clear cache</span>
-                </button>
-              )}
-
-              <div className="pt-3 border-t border-slate-200/50 flex items-center justify-between">
-                <div className="text-xs">
-                  <span className="font-bold block">admin@dashit.in</span>
-                  <span className="text-[10px] text-slate-400">Anantnag</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="text-xs font-bold text-rose-500 hover:underline"
-                >
-                  Sign Out
-                </button>
-              </div>
-            </div>
+            <div className="pt-2 pb-[max(24px,env(safe-area-inset-bottom,0px))]">{sideList(true)}</div>
           </div>
         )}
 
-        {/* RIGHT MAIN CONTENT AREA */}
+        {/* The chosen section */}
         <main
-          /* `min-w-0` matters: as a flex item this defaults to min-width:auto,
-             so a wide child (the stat grid) stretched the column past the
-             viewport and the right-hand cards were clipped out of reach. */
-          className="flex-1 min-w-0 lg:overflow-y-auto p-4 sm:p-6 pb-[max(24px,calc(16px+env(safe-area-inset-bottom,0px)))] space-y-6 min-h-0 admin-scroll"
+          className={`${phoneListOpen ? "hidden lg:flex" : "flex"} flex-1 min-w-0 flex-col lg:overflow-y-auto min-h-0 ios-page-bg admin-scroll`}
           data-scrollable="true"
         >
-          {children}
+          <div className="sticky top-0 z-30 ios-page-bg pt-[calc(env(safe-area-inset-top,0px)+8px)] lg:pt-0">
+            <div className="relative h-11 lg:h-[52px] flex items-center justify-between gap-2 px-3 lg:px-5">
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setPhoneListOpen(true)}
+                  className="lg:hidden flex items-center -ml-1 text-[17px] cursor-pointer"
+                  style={{ color: BRAND }}
+                >
+                  <ChevronLeft className="w-7 h-7 -mr-0.5" strokeWidth={2.25} />
+                  Admin
+                </button>
+                {sidebarHidden && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarHidden(false)}
+                    aria-label="Show the side list"
+                    className="hidden lg:block p-1.5 rounded-lg cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                    style={{ color: BRAND }}
+                  >
+                    <Columns2 className="w-5 h-5" strokeWidth={2.25} />
+                  </button>
+                )}
+              </div>
+              {isHome && <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold">Home</span>}
+              {toolbar}
+            </div>
+          </div>
+
+          <div className="px-4 lg:px-6 pb-[max(32px,calc(16px+env(safe-area-inset-bottom,0px)))]">
+            {!isHome && (
+              <div className="pt-1 pb-4">
+                <h1 className="text-[34px] font-bold tracking-tight leading-tight">{section.label}</h1>
+                <p className="text-[15px] ios-secondary mt-1 max-w-3xl">{section.explanation}</p>
+              </div>
+            )}
+            <div className={`space-y-6 ${isHome ? "pt-2" : ""}`}>{children}</div>
+          </div>
         </main>
       </div>
 
-      {/* 4. TOAST NOTIFICATION POPUP */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#181B24] text-white px-4 py-3 rounded-2xl shadow-2xl border border-zinc-700 flex items-center space-x-2.5 text-xs font-bold animate-in fade-in slide-in-from-bottom-4">
-          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 lg:left-auto lg:right-6 lg:translate-x-0 z-50 bg-[#1C1C1E] text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-[14px] font-semibold">
+          <Sparkles className="w-4 h-4 text-[#34C759] shrink-0" />
           <span>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={onDismissToast}
-            className="text-slate-400 hover:text-white ml-2 cursor-pointer"
-          >
+          <button type="button" onClick={onDismissToast} aria-label="Dismiss" className="opacity-60 hover:opacity-100 ml-2 cursor-pointer">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
