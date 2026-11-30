@@ -8,6 +8,7 @@ import { hapticMedium } from "../lib/haptics";
 import { useStoredJson } from "../lib/useStoredJson";
 import { productImageUrl } from "./ProductImage";
 import { useShopRules } from "../lib/useShopRules";
+import { useWalletUsed, walletToUse } from "../lib/wallet";
 
 /* Stable identity so an empty cart does not produce a new array each render. */
 const EMPTY_CART = [];
@@ -106,6 +107,13 @@ export default function FloatingCartBar() {
   // The shop's minimum order (config/store), read only while the bar is on screen.
   const rules = useShopRules(isStorefront && itemCount > 0);
   const toMinimum = Math.max(0, rules.minOrderValue - subtotal);
+  /* The wallet comes off as soon as something is in the cart, as it will at
+     checkout (lib/wallet: all it can, up to the shop's per-order limit). Here
+     it is worked out on the items alone, since the fees aren't known yet, so
+     the bar never promises more off than the bill will give. */
+  const walletSpent = useWalletUsed();
+  const walletOff = itemCount > 0 ? walletToUse(rules, walletSpent, subtotal) : 0;
+  const afterWallet = Math.max(0, subtotal - walletOff);
 
   // Determine if this is a "first appearance" (from 0 items or from non-storefront page)
   const isFirstAppearance =
@@ -151,7 +159,7 @@ export default function FloatingCartBar() {
         }}
         role="button"
         tabIndex={0}
-        aria-label={`View cart: ${itemCount} ${itemCount === 1 ? "item" : "items"}, ₹${subtotal}${toMinimum > 0 ? `. Add ₹${toMinimum} more to order` : ""}`}
+        aria-label={`View cart: ${itemCount} ${itemCount === 1 ? "item" : "items"}, ₹${subtotal}${walletOff > 0 ? `, ₹${afterWallet} after ₹${walletOff} from your wallet` : ""}${toMinimum > 0 ? `. Add ₹${toMinimum} more to order` : ""}`}
         className="pointer-events-auto bg-[#FF5B00] text-white rounded-full p-2 shadow-[0_8px_36px_rgba(0,0,0,0.4)] flex items-center gap-3 min-w-[240px] transition-transform duration-200 active:scale-[0.97] cursor-pointer select-none"
       >
         {/* The last few things added, as small white packshots */}
@@ -172,9 +180,23 @@ export default function FloatingCartBar() {
         </div>
 
         <div className="grow text-left leading-tight">
-          <span className="block text-[16px] font-bold">View cart</span>
+          <span className="flex items-center gap-1.5">
+            <span className="text-[16px] font-bold">View cart</span>
+            {walletOff > 0 && (
+              <span className="text-[10.5px] font-bold px-1.5 py-[1px] rounded-full bg-white text-[#16A34A] leading-tight whitespace-nowrap">
+                −₹{walletOff} wallet
+              </span>
+            )}
+          </span>
           <span className="block text-[12px] font-medium text-white/[0.88] tabular-nums">
-            <AnimatedCounter value={itemCount} /> {itemCount === 1 ? "item" : "items"} · ₹{subtotal}
+            <AnimatedCounter value={itemCount} /> {itemCount === 1 ? "item" : "items"} ·{" "}
+            {walletOff > 0 ? (
+              <>
+                <span className="line-through opacity-70">₹{subtotal}</span> <span className="font-bold text-white">₹{afterWallet}</span>
+              </>
+            ) : (
+              <>₹{subtotal}</>
+            )}
             {toMinimum > 0 && <> · ₹{toMinimum} more to order</>}
           </span>
         </div>

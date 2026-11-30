@@ -16,6 +16,7 @@ import {
   Users,
   ShoppingBag,
   Trash2,
+  Wallet,
   AlertTriangle,
   Clock,
 } from "lucide-react";
@@ -30,7 +31,7 @@ import CouponsDrawer from "../components/CouponsDrawer";
 import { calculateDeliveryCharges, extraChargeFor, extraChargeLabel, shopRules } from "../lib/deliveryCharges";
 import { hapticOrderPlaced, hapticMedium, hapticLight } from "../lib/haptics";
 import { submitOrder } from "../lib/api";
-import { useWalletUsed, walletToUse, fetchWalletUsed } from "../lib/wallet";
+import { useWalletUsed, walletToUse, fetchWalletUsed, walletBalance } from "../lib/wallet";
 import { newOrderCode } from "../lib/db";
 import { showOrderPlacedNotification } from "../lib/notifications";
 import { useStoreDetails, useStoreConfig, useStoreConfigLive, isCodEnabled, isCodAllowedAtNight } from "../lib/storeStatus";
@@ -872,6 +873,26 @@ export default function CheckoutPage() {
             </div>
           </Card>
 
+          {/* The wallet, in plain sight: what comes off this order and what's left. */}
+          {walletApplied > 0 && (
+            <Card>
+              <div className="px-3.5 py-3.5 flex items-center gap-3">
+                <span className="w-[34px] h-[34px] rounded-full flex items-center justify-center text-white shrink-0 bg-[#16A34A] dark:bg-[#22C55E]">
+                  <Wallet className="w-4 h-4" strokeWidth={2.5} />
+                </span>
+                <span className="grow min-w-0">
+                  <span className="block text-[14px] font-semibold text-content">{rupees(walletApplied)} off from your DASHit wallet</span>
+                  <span className="block text-[12px] text-content-muted">
+                    {Math.max(0, walletBalance(rules, walletSpent) - walletApplied) > 0
+                      ? `${rupees(Math.max(0, walletBalance(rules, walletSpent) - walletApplied))} left in your wallet after this order`
+                      : "This uses all of your wallet"}
+                  </span>
+                </span>
+                <span className="text-[15px] font-bold tabular-nums text-[#16A34A] dark:text-[#22C55E] shrink-0">−{rupees(walletApplied)}</span>
+              </div>
+            </Card>
+          )}
+
           <Card className="p-4">
             <h2 className="text-[15px] font-bold text-content">Bill details</h2>
             <dl className="mt-3 space-y-2.5 text-[14px]">
@@ -998,7 +1019,15 @@ export default function CheckoutPage() {
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
           <div className="shrink-0">
             <p className="text-[18px] font-bold tabular-nums text-content">{rupees(grandTotal)}</p>
-            <p className="text-[11.5px] text-slate-500 dark:text-content-muted">{method === "online" ? "Pay online" : "Cash on delivery"}</p>
+            <p className="text-[11.5px] text-slate-500 dark:text-content-muted">
+              {walletApplied > 0 ? (
+                <span className="font-semibold text-[#16A34A] dark:text-[#22C55E]">{rupees(walletApplied)} off from wallet</span>
+              ) : method === "online" ? (
+                "Pay online"
+              ) : (
+                "Cash on delivery"
+              )}
+            </p>
           </div>
           {placeButton("flex grow")}
         </div>
