@@ -65,7 +65,7 @@ export default function AppHeader({
       });
     } else {
       setDeviceSystemBars({
-        topColor: isScrolled ? "#FFFDF5" : "#FFE8D6",
+        topColor: isScrolled ? "#F5F6F8" : "#FFE3CC",
         topDarkIcons: true,
         bottomColor: "#FFFFFF",
         bottomDarkIcons: true,
@@ -268,7 +268,7 @@ export default function AppHeader({
       {/* ========================================================================= */}
       {/* MOBILE COMPACT HEADER (< md) — Exactly preserved for mobile devices        */}
       {/* ========================================================================= */}
-      <div className="md:hidden relative w-full bg-gradient-to-b from-[#FFE8D6] via-[#FFF5EB] to-[#FFFDF5] transition-colors duration-500 dark:from-surface dark:via-surface dark:to-surface">
+      <div className="md:hidden relative w-full bg-gradient-to-b from-[#FFE3CC] to-surface transition-colors duration-500 dark:from-[#6E4708] dark:to-surface">
       <AmbientWeather />
         {/* 0. RESERVED STATUS BAR SPACE */}
         <div
@@ -396,7 +396,7 @@ export default function AppHeader({
 
       {/* 2. OPTIONAL STICKY SEARCH BAR (When rendered standalone) */}
       {!hideStickySearch && (
-        <div className={`sticky top-0 z-40 bg-[#FFFDF5]/98 dark:bg-surface/98 backdrop-blur-xl border-b border-amber-100/60 dark:border-line shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-[padding] duration-150 ${
+        <div className={`sticky top-0 z-40 bg-surface/[0.98] backdrop-blur-xl border-b border-amber-100/60 dark:border-line shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-[padding] duration-150 ${
           isScrolled ? "pt-[env(safe-area-inset-top,0px)]" : ""
         }`}>
           <div className="max-w-md mx-auto px-4 pt-1.5 pb-2">

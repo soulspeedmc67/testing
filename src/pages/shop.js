@@ -375,7 +375,7 @@ export default function ShopPage() {
   }, [filteredProducts.length, visibleCount]);
 
   return (
-    <div className={`relative min-h-screen text-slate-900 font-sans pb-dock dark:text-content transition-colors duration-500 ${isSpotlight ? SPOTLIGHT_PAGE_BG : "bg-[#FFFDF5] dark:bg-surface"}`}>
+    <div className={`relative min-h-screen text-slate-900 font-sans pb-dock dark:text-content transition-colors duration-500 ${isSpotlight ? SPOTLIGHT_PAGE_BG : "bg-surface"}`}>
       {isSpotlight && <SpotlightSparkles />}
       <SEO
         title="Online Grocery Store Anantnag — #1 Fastest Grocery Delivery"

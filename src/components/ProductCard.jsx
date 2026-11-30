@@ -1,11 +1,9 @@
-import { useState, useEffect, memo } from "react";
+import { memo } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Heart } from "lucide-react";
 import ProductImage from "./ProductImage";
 import ProductCardStepper from "./ProductCardStepper";
-import { isItemInWishlist, toggleWishlistItem } from "../lib/wishlist";
 import { SPRING_IOS_SNAPPY } from "../lib/motion";
 import { isAgeRestricted } from "../lib/ageGate";
 
@@ -31,29 +29,7 @@ function ProductCard({
      the server and the client — a hydration mismatch that made React throw away
      the server HTML and re-render the whole page. The effect below reads the
      wishlist immediately after mount, so the state is still correct. */
-  const [favorite, setFavorite] = useState(Boolean(isFavorite));
-
-  /* Catalogue images are remote and a few of them 404. Without this the card
-     rendered the browser's broken-image glyph next to the alt text, which is
-     the single most "unfinished" thing a storefront can show. */
-
   const ageRestricted = isAgeRestricted(product);
-
-  useEffect(() => {
-    const syncFav = () => {
-      setFavorite(isItemInWishlist(pId));
-    };
-    syncFav();
-    window.addEventListener("dashit_wishlist_updated", syncFav);
-    return () => window.removeEventListener("dashit_wishlist_updated", syncFav);
-  }, [product]);
-
-  const handleHeartClick = (e) => {
-    e.stopPropagation();
-    const nextState = toggleWishlistItem(product);
-    setFavorite(nextState);
-    if (onToggleFavorite) onToggleFavorite(product.id || product.barcode, nextState);
-  };
 
   const handleCardClick = () => {
     if (onOpenQuickView || onQuickView) {
@@ -126,7 +102,7 @@ function ProductCard({
       </div>
 
       <div className="flex items-center gap-[5px] min-w-0">
-        {product.unit && (
+        {(product.unit || isLowStock) && (
           <span className="text-[10.5px] font-semibold text-content-secondary bg-surface-muted px-[5px] py-[2px] rounded-[4px] truncate max-w-full">
             {isLowStock ? `Only ${product.stock} left` : product.unit}
           </span>

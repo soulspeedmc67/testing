@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Star, Clock, ShieldCheck, ChevronDown, Package, CheckCircle2, Truck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Star, Clock, ShieldCheck, ChevronDown, Package, CheckCircle2, Truck, Heart } from "lucide-react";
+import { isItemInWishlist, toggleWishlistItem } from "../lib/wishlist";
 import VaulDrawer from "./ui/VaulDrawer";
 import ProductCardStepper from "./ProductCardStepper";
 import ProductImage from "./ProductImage";
@@ -21,6 +22,18 @@ export default function QuickProductSheet({
   onDecrement,
 }) {
   const [showDetails, setShowDetails] = useState(false);
+  /* The website's wishlist (the iPhone app has none): the heart that used to
+     sit on every shop card lives here now. Read after mount, as localStorage
+     isn't there on the server. */
+  const wishId = product?.id || product?.barcode;
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!wishId) return undefined;
+    const sync = () => setSaved(isItemInWishlist(wishId));
+    sync();
+    window.addEventListener("dashit_wishlist_updated", sync);
+    return () => window.removeEventListener("dashit_wishlist_updated", sync);
+  }, [wishId]);
   if (!product) return null;
 
   const productId = product.id || product.barcode;
@@ -51,6 +64,15 @@ export default function QuickProductSheet({
         {/* Product Image Box */}
         <div className="w-full h-52 bg-white rounded-2xl border border-slate-100 relative overflow-hidden dark:border-line-soft">
           <ProductImage src={product.img} name={product.name} fill dimmed={isOutOfStock} loading="eager" letterClassName="text-6xl" />
+          <button
+            type="button"
+            onClick={() => setSaved(toggleWishlistItem(product))}
+            aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+            aria-pressed={saved}
+            className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-surface-raised/90 backdrop-blur flex items-center justify-center cursor-pointer"
+          >
+            <Heart className={`w-[18px] h-[18px] ${saved ? "fill-rose-500 text-rose-500" : "text-content-secondary"}`} />
+          </button>
           {isOutOfStock && (
             <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center">
               <span className="text-xs font-black uppercase tracking-wider text-white bg-rose-600 px-3 py-1 rounded-lg shadow-sm">

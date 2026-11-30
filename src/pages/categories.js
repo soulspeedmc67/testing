@@ -27,13 +27,13 @@ export default function CategoriesPage() {
   const openGroup = openId === undefined ? groups[0]?.id : openId;
 
   return (
-    <div className="min-h-screen bg-[#FFFDF5] pb-dock dark:bg-surface">
+    <div className="min-h-screen bg-surface pb-dock">
       <SEO
         title="All categories"
         description="Every aisle at DASHIT, Anantnag: dairy, bakery, snacks, drinks, staples, personal care, cleaning and more."
         canonical="/categories/"
       />
-      <header className="sticky top-0 z-30 bg-[#FFFDF5]/95 backdrop-blur-md border-b border-slate-200/70 pt-[env(safe-area-inset-top,0px)] dark:bg-surface/95 dark:border-line">
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-slate-200/70 pt-[env(safe-area-inset-top,0px)] dark:bg-surface/95 dark:border-line">
         <div className="max-w-3xl md:max-w-none mx-auto px-4 md:px-6 lg:px-8 h-14 flex items-center gap-3">
           <button
             type="button"

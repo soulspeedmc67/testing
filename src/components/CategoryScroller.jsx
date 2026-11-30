@@ -21,7 +21,7 @@ export default function CategoryScroller({ activeCategory = "All", onSelectCateg
   const strip = categories && categories.length > 0 ? categories : CATEGORY_STRIP;
 
   return (
-    <div className={`w-full pt-2 pb-2 transition-colors duration-500 ${golden ? "bg-transparent" : "bg-[#FFFDF5] dark:bg-surface-raised"}`}>
+    <div className={`w-full pt-2 pb-2 transition-colors duration-500 ${golden ? "bg-transparent" : "bg-surface"}`}>
       <div className="flex items-center space-x-5 overflow-x-auto scrollbar-none px-4 sm:px-6 lg:px-8 max-w-md md:max-w-none mx-auto scroll-smooth pt-1 pb-1">
         {strip.map((cat) => {
           const Icon = cat.icon;

@@ -972,11 +972,13 @@ textarea:focus-visible,
    Reduce Motion turns the movement off. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 :where(button, a, [role="button"]) {
-  transition-property: background-color, color, border-color, box-shadow;
+  transition-property: background-color, color, border-color, box-shadow, scale;
   transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
   transition-duration: 200ms;
 }
-:where(button, [role="button"]):where(:not(:disabled)):active { opacity: 0.7; transition-duration: 0ms; }
+/* The app's PressableButtonStyle: 96% and a touch dimmer while held. `scale`
+   is its own property, so it never fights a framer-motion transform. */
+:where(button, [role="button"]):where(:not(:disabled)):active { scale: 0.96; opacity: 0.9; transition-duration: 120ms; }
 :where(img) { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   :where(button, a, [role="button"]) { transition-duration: 0ms; }
