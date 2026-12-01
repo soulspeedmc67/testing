@@ -1985,7 +1985,7 @@ function IosOrderCards({ filteredOrders, statusFilter, setStatusFilter, onOpen, 
             const total = Math.round(Number(ord.totalAmount ?? ord.total ?? ord.grandTotal ?? 0) || 0);
             const reason = ord.rejectionReason || ord.cancelReason;
             const platform = ord.platform ? String(ord.platform) : "";
-            const from = platform ? (platform.toLowerCase() === "web" ? "the website" : `the ${platform} app`) : null;
+            const from = platform ? ({ web: "the website", ios: "the iPhone app", android: "the Android app" }[platform.toLowerCase()] || `the ${platform} app`) : null;
             const cancelBtn = (
               <button
                 type="button"
@@ -2016,6 +2016,21 @@ function IosOrderCards({ filteredOrders, statusFilter, setStatusFilter, onOpen, 
                   </p>
                 )}
 
+                {(() => {
+                  const name = ord.customerName || ord.userAddress?.name || "";
+                  const phone = String(ord.mobile || ord.customerPhone || ord.phone || ord.userAddress?.phone || "").replace(/\D/g, "").slice(-10);
+                  if (!name && !phone) return null;
+                  return (
+                    <p className="flex items-center gap-2 text-[14px]">
+                      {name && <span className="font-semibold truncate">{name}</span>}
+                      {phone && (
+                        <a href={"tel:+91" + phone} onClick={(e) => e.stopPropagation()} className="font-medium tabular-nums shrink-0" style={{ color: "#007AFF" }}>
+                          +91 {phone}
+                        </a>
+                      )}
+                    </p>
+                  );
+                })()}
                 <p className="text-[13px] ios-secondary line-clamp-2">{orderAddress(ord, "No address")}</p>
                 {from && <p className="text-[12px] font-medium ios-secondary">Ordered from {from}</p>}
 

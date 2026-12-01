@@ -19,7 +19,10 @@ import {
   IndianRupee,
   ArrowRight,
   UserPlus,
-  Receipt
+  Receipt,
+  Copy,
+  Mail,
+  User,
 } from "lucide-react";
 import PrintPackingSlip from "./PrintPackingSlip";
 import PrintGstTaxInvoice from "./PrintGstTaxInvoice";
@@ -30,6 +33,7 @@ import {
   orderLineKey,
   saveOrderPackedItems,
   watchRiderPositions,
+  UNKNOWN_DISTRIBUTOR_LABEL,
 } from "../../lib/db";
 import { getDriverRoster, watchAllDrivers, getDriverActiveOrderCounts } from "../../lib/drivers";
 import { orderAddress, orderCoords, orderTimeMs } from "../../lib/orderReceipt";
@@ -57,6 +61,7 @@ export default function OrderDetailDrawer({
   const [isChangingDriver, setIsChangingDriver] = useState(false);
 
   const [liveGraceSeconds, setLiveGraceSeconds] = useState(0);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     if (!order) {
@@ -310,6 +315,53 @@ export default function OrderDetailDrawer({
     </button>
   );
 
+  const copy = (what, text) => {
+    try {
+      navigator.clipboard?.writeText(text);
+    } catch {}
+    setCopied(what);
+    setTimeout(() => setCopied((c) => (c === what ? "" : c)), 1500);
+  };
+  const placedAt = orderTimeMs(order)
+    ? new Date(orderTimeMs(order)).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
+    : "";
+  const landmark = order?.location?.landmark || order?.userAddress?.landmark || "";
+  const mapsLink = "https://www.google.com/maps/search/?api=1&query=" + (pin ? pin.lat + "," + pin.lng : encodeURIComponent(address));
+  const prettyPhone = phoneDigits.length === 10 ? `+91 ${phoneDigits.slice(0, 5)} ${phoneDigits.slice(5)}` : customerPhone;
+  const copyIcon = (what, size = "w-4 h-4") => (copied === what ? <Check className={size} /> : <Copy className={size} />);
+  // One iOS grouped-list row: label on the left, value on the right.
+  const infoRow = (label, value, { mono = false, color, onCopy } = {}) => (
+    <div className="flex items-center gap-3 px-4 py-[11px]">
+      <span className="text-[15px] ios-secondary shrink-0">{label}</span>
+      <span className={`flex-1 text-right text-[15px] break-words min-w-0 ${mono ? "font-mono" : ""}`} style={color ? { color, fontWeight: 600 } : undefined}>
+        {value}
+      </span>
+      {onCopy && (
+        <button type="button" onClick={onCopy} aria-label={`Copy ${label}`} className="shrink-0 cursor-pointer" style={{ color: IOS.blue }}>
+          {copyIcon(label)}
+        </button>
+      )}
+    </div>
+  );
+  const distanceKm = Number(order.distanceKm);
+  const detailRows = [
+    ["Order ID", String(orderId), { mono: true, onCopy: () => copy("Order ID", String(orderId)) }],
+    placedAt && ["Placed", placedAt],
+    ["Payment", isOnlinePaid ? "Paid online" : "Cash on delivery", { color: isOnlinePaid ? IOS.green : IOS.orange }],
+    order.razorpayPaymentId && ["Payment ref", order.razorpayPaymentId, { mono: true, onCopy: () => copy("Payment ref", order.razorpayPaymentId) }],
+    order.couponCode && ["Coupon", order.couponCode],
+    order.otp && ["Delivery code", order.otp, { mono: true, color: IOS.orange }],
+    order.etaMinutes != null && ["Promised", `about ${order.etaMinutes} min`],
+    order.distanceKm != null && Number.isFinite(distanceKm) && [
+      "Distance",
+      `${distanceKm.toFixed(1)} km${distanceKm > 8 ? " · beyond 8 km" : ""}`,
+      distanceKm > 8 ? { color: IOS.orange } : undefined,
+    ],
+    pin && ["Pin", `${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)}`, { mono: true, onCopy: () => copy("Pin", `${pin.lat},${pin.lng}`) }],
+    fromLabel && ["Ordered from", { web: "Website", ios: "iPhone app", android: "Android app" }[order.platform]],
+    isDelivered && ["Delivered", slaStatus.label.replace(/^Delivered in /, "in ")],
+  ].filter(Boolean);
+
   return (
     <>
       <div className="ios-admin-sheet fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
@@ -363,7 +415,6 @@ export default function OrderDetailDrawer({
                   <IndianRupee className="w-4 h-4" /> Cash on delivery: collect ₹{Math.round(Number(totalAmount) || 0)}
                 </p>
               )}
-              {fromLabel && <p className="text-[14px] font-semibold ios-secondary">Ordered from {fromLabel}</p>}
               {!isFinished && (
                 <p className="text-[13px] ios-secondary">
                   Tap an item when it&apos;s in the bag. {elapsedMinutes} min since the order came in.
@@ -392,6 +443,82 @@ export default function OrderDetailDrawer({
               </div>
             )}
 
+            {/* The customer, up top: who it is, their number and where it goes */}
+            <div>
+              <p className="px-4 pb-1.5 text-[13px] uppercase ios-secondary">Customer</p>
+              <div className="ios-card-bg rounded-[14px] overflow-hidden">
+                <div className="flex items-center gap-3 px-4 pt-3.5 pb-3">
+                  <span className="w-11 h-11 rounded-full flex items-center justify-center text-[18px] font-bold shrink-0" style={{ backgroundColor: `${IOS.brand}1F`, color: IOS.brand }}>
+                    {customerName.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[17px] font-semibold truncate">{customerName}</p>
+                    {customerPhone ? (
+                      <a href={"tel:+91" + phoneDigits} className="block text-[15px] font-medium tabular-nums" style={{ color: IOS.blue }}>
+                        {prettyPhone}
+                      </a>
+                    ) : (
+                      <p className="text-[14px] ios-secondary">No phone number on this order</p>
+                    )}
+                  </div>
+                  {customerPhone && (
+                    <button type="button" onClick={() => copy("Phone", "+91" + phoneDigits)} aria-label="Copy phone number" className="p-1.5 cursor-pointer" style={{ color: IOS.blue }}>
+                      {copyIcon("Phone", "w-[18px] h-[18px]")}
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 px-4 pb-3.5">
+                  {customerPhone ? (
+                    <>
+                      <a href={"tel:+91" + phoneDigits} className="flex flex-col items-center gap-1 py-2.5 rounded-[12px] text-[12px] font-semibold ios-fill-bg" style={{ color: IOS.green }}>
+                        <PhoneCall className="w-[18px] h-[18px]" /> Call
+                      </a>
+                      <a href={"https://wa.me/91" + phoneDigits} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 py-2.5 rounded-[12px] text-[12px] font-semibold ios-fill-bg" style={{ color: IOS.green }}>
+                        <MessageSquare className="w-[18px] h-[18px]" /> WhatsApp
+                      </a>
+                    </>
+                  ) : (
+                    <span className="col-span-2" />
+                  )}
+                  <a href={mapsLink} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 py-2.5 rounded-[12px] text-[12px] font-semibold ios-fill-bg" style={{ color: IOS.blue }}>
+                    <MapPin className="w-[18px] h-[18px]" /> Maps
+                  </a>
+                </div>
+                <div className="flex items-start gap-3 px-4 py-3 border-t ios-hairline">
+                  <MapPin className="w-[18px] h-[18px] mt-0.5 shrink-0" style={{ color: IOS.brand }} />
+                  <div className="flex-1 min-w-0 text-[15px]">
+                    <p className="break-words">{address}</p>
+                    {landmark && <p className="text-[13px] ios-secondary mt-0.5">Landmark: {landmark}</p>}
+                  </div>
+                  <button type="button" onClick={() => copy("Address", address)} aria-label="Copy address" className="p-0.5 cursor-pointer shrink-0" style={{ color: IOS.blue }}>
+                    {copyIcon("Address")}
+                  </button>
+                </div>
+                {receiver && (receiver.name || receiver.phone) && (
+                  <div className="flex items-center gap-3 px-4 py-3 border-t ios-hairline">
+                    <User className="w-[18px] h-[18px] shrink-0" style={{ color: IOS.purple }} />
+                    <p className="flex-1 min-w-0 text-[15px]">
+                      <span className="ios-secondary">Hand it to </span>
+                      {receiver.name}
+                    </p>
+                    {receiver.phone && (
+                      <a href={"tel:" + receiver.phone} className="text-[15px] font-medium tabular-nums" style={{ color: IOS.blue }}>
+                        {receiver.phone}
+                      </a>
+                    )}
+                  </div>
+                )}
+                {customerEmail && (
+                  <div className="flex items-center gap-3 px-4 py-3 border-t ios-hairline">
+                    <Mail className="w-[18px] h-[18px] shrink-0 ios-secondary" />
+                    <a href={"mailto:" + customerEmail} className="flex-1 min-w-0 text-[15px] break-all" style={{ color: IOS.blue }}>
+                      {customerEmail}
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* The drop on a map */}
             <OrderLocationCard
               order={order}
@@ -407,7 +534,7 @@ export default function OrderDetailDrawer({
             {itemGroups.map((group) => (
               <div key={group.distributor}>
                 <p className="px-1 pb-2 text-[13px] font-bold" style={{ color: IOS.orange }}>
-                  From {group.distributor}
+                  {group.distributor === UNKNOWN_DISTRIBUTOR_LABEL ? "Items" : `From ${group.distributor}`}
                 </p>
                 <div className="ios-card-bg rounded-[14px] overflow-hidden">
                   {group.entries.map(({ item, index: idx }, n) => {
@@ -558,138 +685,58 @@ export default function OrderDetailDrawer({
               </div>
             </div>
 
-            {/* More about this order */}
-            <details className="ios-card-bg rounded-[14px] p-4 group">
-              <summary className="text-[15px] font-semibold cursor-pointer list-none flex items-center justify-between">
-                More about this order
-                <ChevronRight className="w-4 h-4 ios-secondary transition-transform group-open:rotate-90" />
-              </summary>
-              <div className="pt-3 space-y-3 text-[14px]">
-                <div>
-                  <p className="text-[13px] font-bold ios-secondary">Deliver to</p>
-                  <p className="font-semibold">{customerName}</p>
-                  <p>{address}</p>
-                  {receiver && (
-                    <p className="text-[13px] mt-1" style={{ color: IOS.purple }}>
-                      Recipient: {receiver.name} ({receiver.phone})
-                    </p>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {customerPhone ? (
-                    <>
-                      <a href={"tel:+91" + phoneDigits} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold text-white" style={{ backgroundColor: IOS.green }}>
-                        <PhoneCall className="w-3.5 h-3.5" /> Call
-                      </a>
-                      <a href={"https://wa.me/91" + phoneDigits} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold" style={{ backgroundColor: `${IOS.green}1F`, color: IOS.green }}>
-                        <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
-                      </a>
-                    </>
-                  ) : (
-                    <p className="col-span-2 text-[13px] ios-secondary self-center">No phone number on this order</p>
-                  )}
-                  <a
-                    href={"https://www.google.com/maps/search/?api=1&query=" + (pin ? pin.lat + "," + pin.lng : encodeURIComponent(address))}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13px] font-semibold ios-fill-bg"
-                    style={{ color: IOS.blue }}
-                  >
-                    <MapPin className="w-3.5 h-3.5" /> Maps
-                  </a>
-                </div>
-                <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-[13px]">
-                  {customerPhone && (
-                    <>
-                      <dt className="ios-secondary">Phone</dt>
-                      <dd>+91 {phoneDigits || customerPhone}</dd>
-                    </>
-                  )}
-                  {customerEmail && (
-                    <>
-                      <dt className="ios-secondary">Email</dt>
-                      <dd className="break-all">{customerEmail}</dd>
-                    </>
-                  )}
-                  <dt className="ios-secondary">Placed</dt>
-                  <dd>
-                    {orderTimeMs(order)
-                      ? new Date(orderTimeMs(order)).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
-                      : "—"}
-                  </dd>
-                  {pin && (
-                    <>
-                      <dt className="ios-secondary">Pin</dt>
-                      <dd className="font-mono select-all">
-                        {pin.lat.toFixed(6)}, {pin.lng.toFixed(6)}
-                      </dd>
-                    </>
-                  )}
-                  {order.etaMinutes != null && (
-                    <>
-                      <dt className="ios-secondary">Promised</dt>
-                      <dd>about {order.etaMinutes} min</dd>
-                    </>
-                  )}
-                  {order.distanceKm != null && (
-                    <>
-                      <dt className="ios-secondary">Distance</dt>
-                      <dd style={{ color: Number(order.distanceKm) > 8 ? IOS.orange : undefined }}>
-                        {Number(order.distanceKm).toFixed(1)} km from the shop{Number(order.distanceKm) > 8 ? " · beyond 8 km, you decide" : ""}
-                      </dd>
-                    </>
-                  )}
-                  {order.otp && (
-                    <>
-                      <dt className="ios-secondary">Delivery code</dt>
-                      <dd className="font-mono font-bold tracking-wider" style={{ color: IOS.orange }}>
-                        {order.otp}
-                      </dd>
-                    </>
-                  )}
-                </dl>
-
-                {/* Move the order to any stage by hand (website). */}
-                {!isCancelled && (
-                  <div>
-                    <p className="text-[13px] font-bold ios-secondary mb-1.5">Set the stage by hand</p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[
-                        [ORDER_STATUS.PLACED, "Placed"],
-                        [ORDER_STATUS.PACKED, "Packing"],
-                        [ORDER_STATUS.OUT_FOR_DELIVERY, "On the way"],
-                        [ORDER_STATUS.DELIVERED, "Delivered"],
-                      ].map(([key, label]) => {
-                        const current = (status === "Packing" ? ORDER_STATUS.PACKED : status) === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            disabled={graceLocked && key !== ORDER_STATUS.PLACED}
-                            onClick={() => onUpdateStatus(orderId, key, order)}
-                            className={`py-2 rounded-lg text-[12px] font-semibold cursor-pointer disabled:opacity-40 ${current ? "text-white" : "ios-fill-bg"}`}
-                            style={current ? { backgroundColor: IOS.brand } : undefined}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
+            {/* Everything else about the order, open as on the iPhone */}
+            <div>
+              <p className="px-4 pb-1.5 text-[13px] uppercase ios-secondary">Order details</p>
+              <div className="ios-card-bg rounded-[14px] overflow-hidden">
+                {detailRows.map(([label, value, opts], n) => (
+                  <div key={label} className="relative">
+                    {n > 0 && <span className="absolute top-0 left-4 right-0 border-t ios-hairline" />}
+                    {infoRow(label, value, opts)}
                   </div>
-                )}
-
-                {!isFinished && (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStatus(orderId, ORDER_STATUS.CANCELLED, order)}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold cursor-pointer"
-                    style={{ color: IOS.red }}
-                  >
-                    <XCircle className="w-4 h-4" /> Cancel or reject order with reason
-                  </button>
-                )}
+                ))}
               </div>
-            </details>
+            </div>
+
+            {/* Move the order to any stage by hand (website). */}
+            {!isCancelled && (
+              <div>
+                <p className="px-4 pb-1.5 text-[13px] uppercase ios-secondary">Set the stage by hand</p>
+                <div className="ios-card-bg rounded-[14px] p-2 grid grid-cols-4 gap-1.5">
+                  {[
+                    [ORDER_STATUS.PLACED, "Placed"],
+                    [ORDER_STATUS.PACKED, "Packing"],
+                    [ORDER_STATUS.OUT_FOR_DELIVERY, "On the way"],
+                    [ORDER_STATUS.DELIVERED, "Delivered"],
+                  ].map(([key, label]) => {
+                    const current = (status === "Packing" ? ORDER_STATUS.PACKED : status) === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={graceLocked && key !== ORDER_STATUS.PLACED}
+                        onClick={() => onUpdateStatus(orderId, key, order)}
+                        className={`py-2 rounded-[10px] text-[13px] font-semibold cursor-pointer disabled:opacity-40 ${current ? "text-white" : "ios-fill-bg"}`}
+                        style={current ? { backgroundColor: IOS.brand } : undefined}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {!isFinished && (
+              <button
+                type="button"
+                onClick={() => onUpdateStatus(orderId, ORDER_STATUS.CANCELLED, order)}
+                className="w-full ios-card-bg rounded-[14px] py-3 text-[16px] font-semibold cursor-pointer"
+                style={{ color: IOS.red }}
+              >
+                Cancel or reject order
+              </button>
+            )}
           </div>
 
           {/* The next step, pinned to the bottom as on the iPhone */}
