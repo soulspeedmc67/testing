@@ -17,6 +17,7 @@
  *
  * POST { "id_token", "action": "update", "uid", "full"?, "permissions"?, "active"?, "name"? }
  * POST { "id_token", "action": "remove", "uid" }
+ * POST { "id_token", "action": "password", "uid", "password" }   (8+ characters)
  *      Remove takes away their admin access; their sign-in account stays.
  *
  * Permissions are checked against DASHIT_STAFF_SECTIONS (_firebase.php). The
@@ -206,6 +207,29 @@ if ($action === 'update') {
         dashit_respond(502, ['error' => "Couldn't save that. Please try again."]);
     }
     dashit_respond(200, ['member' => $memberOut($uid, array_merge($doc, $patch, ['updatedAt' => null]))]);
+}
+
+/* A new password for a team member's sign-in (email and password). Never an
+   owner's or the caller's own, like every change here. An account that only
+   signed in with Google gets the password as a second way in. */
+if ($action === 'password') {
+    $uid = $targetUid();
+    $memberDoc($uid);
+    $password = (string) ($body['password'] ?? '');
+    if (strlen($password) < 8 || strlen($password) > 100) {
+        dashit_respond(400, ['error' => 'Choose a password of at least 8 characters.']);
+    }
+    [$status, $reply] = dashit_auth_admin($account, 'accounts:update', [
+        'localId' => $uid,
+        'password' => $password,
+    ]);
+    if ($status < 200 || $status >= 300) {
+        $why = (string) ($reply['error']['message'] ?? '');
+        dashit_respond(502, ['error' => str_contains($why, 'WEAK_PASSWORD')
+            ? 'That password is too weak. Choose a longer one.'
+            : "Couldn't change their password just now. Please try again."]);
+    }
+    dashit_respond(200, ['passwordSet' => true]);
 }
 
 if ($action === 'remove') {

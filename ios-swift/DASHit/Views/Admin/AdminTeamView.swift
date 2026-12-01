@@ -357,6 +357,9 @@ private struct AdminTeamMemberPage: View {
     @State private var error: String?
     @State private var saved: String?
     @State private var isRemoveConfirmOpen = false
+    /// A new password typed for them, and whether it is shown.
+    @State private var newPassword = ""
+    @State private var isPasswordVisible = false
     @Environment(\.dismiss) private var dismiss
 
     init(member: AdminTeamView.Member, onChanged: @escaping () async -> Void) {
@@ -437,6 +440,35 @@ private struct AdminTeamMemberPage: View {
             }
 
             Section {
+                HStack {
+                    Group {
+                        if isPasswordVisible {
+                            TextField("New password (8+ characters)", text: $newPassword)
+                        } else {
+                            SecureField("New password (8+ characters)", text: $newPassword)
+                        }
+                    }
+                    .textContentType(.newPassword)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    Button {
+                        isPasswordVisible.toggle()
+                    } label: {
+                        Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
+                }
+                Button("Set new password") { Task { await setPassword() } }
+                    .disabled(newPassword.count < 8)
+            } header: {
+                Text("Sign-in")
+            } footer: {
+                Text("They sign in with \(email) and this password, on the iPhone admin and the website admin. Tell them the new one yourself.")
+            }
+
+            Section {
                 Button("Remove from the team", role: .destructive) { isRemoveConfirmOpen = true }
             }
         }
@@ -473,6 +505,22 @@ private struct AdminTeamMemberPage: View {
             await onChanged()
         } catch {
             undo()
+            saved = nil
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Gives them a new password for their email sign-in.
+    private func setPassword() async {
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            _ = try await AdminTeamAPI.call("password", ["uid": uid, "password": newPassword])
+            newPassword = ""
+            isPasswordVisible = false
+            error = nil
+            saved = "New password set"
+        } catch {
             saved = nil
             self.error = error.localizedDescription
         }

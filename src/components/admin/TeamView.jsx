@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { UserCog, UserPlus, RefreshCw, Pencil, Trash2, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { UserCog, UserPlus, RefreshCw, Pencil, Trash2, Eye, EyeOff, ShieldCheck, KeyRound } from "lucide-react";
 import { IOS, Section, Row, Toggle, Field, FieldRow, Pill, FormSheet, ConfirmSheet, EmptyState } from "./ios";
 import { getFirebaseAuth } from "../../lib/firebase";
 import { SECTIONS } from "../../lib/adminAccess";
@@ -37,6 +37,26 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
   const [formError, setFormError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [removing, setRemoving] = useState(null);
+  // "Set a new password": the person it's for, and what's typed.
+  const [passwordFor, setPasswordFor] = useState(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  const setPassword = async () => {
+    if (!passwordFor || newPassword.length < 8) return;
+    setSaving(true);
+    setPasswordError("");
+    try {
+      await callTeam("password", { uid: passwordFor.uid, password: newPassword });
+      showToast?.(`New password set for ${passwordFor.name || passwordFor.email}. Tell them yourself.`);
+      setPasswordFor(null);
+      setNewPassword("");
+    } catch (e) {
+      setPasswordError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -240,6 +260,18 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
                       <Pencil className="w-4 h-4" /> Change their name
                     </span>
                   </Row>
+                  <Row
+                    onClick={() => {
+                      setPasswordFor(m);
+                      setNewPassword("");
+                      setPasswordError("");
+                      setShowPassword(false);
+                    }}
+                  >
+                    <span className="flex-1 flex items-center gap-2 text-[16px]" style={{ color: IOS.brand }}>
+                      <KeyRound className="w-4 h-4" /> Set a new password
+                    </span>
+                  </Row>
                   <Row onClick={() => setRemoving(m)}>
                     <span className="flex-1 flex items-center gap-2 text-[16px]" style={{ color: IOS.red }}>
                       <Trash2 className="w-4 h-4" /> Remove from the team
@@ -311,6 +343,47 @@ export default function TeamView({ darkMode = false, showToast, currentUid = "" 
               <Section>
                 <div className="ios-row px-4 py-3 text-[15px]" style={{ color: IOS.red }}>
                   {formError}
+                </div>
+              </Section>
+            )}
+          </>
+        )}
+      </FormSheet>
+
+      {/* A new password for one person's email sign-in */}
+      <FormSheet
+        open={Boolean(passwordFor)}
+        title="New password"
+        onCancel={() => setPasswordFor(null)}
+        onSave={setPassword}
+        saveLabel="Set"
+        canSave={newPassword.length >= 8}
+        busy={saving}
+      >
+        {passwordFor && (
+          <>
+            <Section
+              footer={`${passwordFor.name || passwordFor.email} signs in with ${passwordFor.email} and this password, on the iPhone admin and the website admin. Tell them the new one yourself.`}
+            >
+              <div className="ios-row flex items-center gap-2 px-4 min-h-[44px] py-2">
+                <Field
+                  autoFocus
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="New password (8+ characters)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  aria-label="New password"
+                />
+                <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="p-1 cursor-pointer ios-secondary">
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </Section>
+            {passwordError && (
+              <Section>
+                <div className="ios-row px-4 py-3 text-[15px]" style={{ color: IOS.red }}>
+                  {passwordError}
                 </div>
               </Section>
             )}
