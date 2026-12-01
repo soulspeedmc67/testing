@@ -159,7 +159,7 @@ export default function FloatingCartBar() {
         }}
         role="button"
         tabIndex={0}
-        aria-label={`View cart: ${itemCount} ${itemCount === 1 ? "item" : "items"}, ₹${subtotal}${walletOff > 0 ? `, ₹${afterWallet} after ₹${walletOff} from your wallet` : ""}${toMinimum > 0 ? `. Add ₹${toMinimum} more to order` : ""}`}
+        aria-label={`View cart: ${itemCount} ${itemCount === 1 ? "item" : "items"}, ₹${afterWallet}${toMinimum > 0 ? `. Add ₹${toMinimum} more to order` : ""}`}
         className="pointer-events-auto bg-[#FF5B00] text-white rounded-full p-2 shadow-[0_8px_36px_rgba(0,0,0,0.4)] flex items-center gap-3 min-w-[240px] transition-transform duration-200 active:scale-[0.97] cursor-pointer select-none"
       >
         {/* The last few things added, as small white packshots */}
@@ -180,23 +180,11 @@ export default function FloatingCartBar() {
         </div>
 
         <div className="grow text-left leading-tight">
-          <span className="flex items-center gap-1.5">
-            <span className="text-[16px] font-bold">View cart</span>
-            {walletOff > 0 && (
-              <span className="text-[10.5px] font-bold px-1.5 py-[1px] rounded-full bg-white text-[#16A34A] leading-tight whitespace-nowrap">
-                −₹{walletOff} wallet
-              </span>
-            )}
-          </span>
+          <span className="block text-[16px] font-bold">View cart</span>
+          {/* Just the price after the wallet, with no note of why it's lower:
+              the cart says how, so the shopper opens it to see. */}
           <span className="block text-[12px] font-medium text-white/[0.88] tabular-nums">
-            <AnimatedCounter value={itemCount} /> {itemCount === 1 ? "item" : "items"} ·{" "}
-            {walletOff > 0 ? (
-              <>
-                <span className="line-through opacity-70">₹{subtotal}</span> <span className="font-bold text-white">₹{afterWallet}</span>
-              </>
-            ) : (
-              <>₹{subtotal}</>
-            )}
+            <AnimatedCounter value={itemCount} /> {itemCount === 1 ? "item" : "items"} · ₹{afterWallet}
             {toMinimum > 0 && <> · ₹{toMinimum} more to order</>}
           </span>
         </div>

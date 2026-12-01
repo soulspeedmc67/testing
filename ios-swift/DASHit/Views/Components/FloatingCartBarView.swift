@@ -33,20 +33,9 @@ struct FloatingCartBarView: View {
             thumbnails
 
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text("View cart")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                    if cart.walletOff > 0 {
-                        Text("−\(CurrencyFormatter.format(Double(cart.walletOff))) wallet")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(.positive)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(Color.white, in: Capsule())
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
+                Text("View cart")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white)
                 subtitleText
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(Color.white.opacity(0.88))
@@ -67,21 +56,15 @@ struct FloatingCartBarView: View {
         .shadow(color: Color.black.opacity(0.4), radius: 18, x: 0, y: 8)
         .animation(.dashitSpring, value: cart.bill.grandTotal)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(cart.walletOff > 0
-            ? "View cart, \(cart.totalQuantity) items, \(CurrencyFormatter.format(cart.totalAfterWallet)) after \(CurrencyFormatter.format(Double(cart.walletOff))) from your wallet"
-            : "View cart, \(cart.totalQuantity) items, \(CurrencyFormatter.format(cart.bill.grandTotal))")
+        .accessibilityLabel("View cart, \(cart.totalQuantity) items, \(CurrencyFormatter.format(cart.totalAfterWallet))")
         .animation(.dashitSpring, value: cart.walletOff)
     }
 
-    /// "2 items · ₹397", or with the wallet "2 items · ~~₹397~~ ₹347".
+    /// "2 items · ₹347": just the price after the wallet, with no note of why
+    /// it's lower; the cart explains it, so the shopper opens it to see.
     private var subtitleText: Text {
         let count = cart.totalQuantity
-        let items = Text("\(count) item\(count == 1 ? "" : "s") · ")
-        guard cart.walletOff > 0 else { return items + Text(CurrencyFormatter.format(cart.bill.grandTotal)) }
-        return items
-            + Text(CurrencyFormatter.format(cart.bill.grandTotal)).strikethrough(true, color: Color.white.opacity(0.7))
-            + Text(" ")
-            + Text(CurrencyFormatter.format(cart.totalAfterWallet)).bold().foregroundColor(.white)
+        return Text("\(count) item\(count == 1 ? "" : "s") · \(CurrencyFormatter.format(cart.totalAfterWallet))")
     }
 
     private var subtitle: String {
