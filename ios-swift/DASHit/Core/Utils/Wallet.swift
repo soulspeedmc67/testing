@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import FirebaseAuth
 import FirebaseFirestore
 
@@ -19,6 +20,11 @@ final class WalletStore: ObservableObject {
     /// The rupees of the credit this shopper has spent: what the phone last read, 0 before that.
     @Published private(set) var used = 0
 
+    /// Whether this device is eligible for the welcome credit under the currently signed-in
+    /// account. One account per device may receive it (backed by immutable Firestore doc
+    /// `walletDeviceClaims/{deviceId}` and a Keychain-persisted UUID that survives reinstalls).
+    @Published private(set) var welcomeEligible = true
+
     /// Money the shop has just added to this customer's wallet: a new value each time (and only
     /// when money is added), so the home screen can celebrate it.
     struct Credit: Equatable {
@@ -36,29 +42,112 @@ final class WalletStore: ObservableObject {
     private static let welcomeKey = "dashit_wallet_welcome_seen"
     private static let usedKey = "dashit_wallet_used"
     private static let usedUIDKey = "dashit_wallet_used_uid"
+    private static let deviceBlockedKey = "dashit_wallet_device_blocked"
+    private static let keychainService = "com.dashit.wallet"
+    private static let keychainAccount = "device_id"
+
+    private var claimCheckedUID: String?
+
+    /// Persistent device identifier stored in the iOS Keychain so it survives sign-out
+    /// and app uninstall/reinstall on the same device.
+    nonisolated static var deviceId: String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+           let data = result as? Data,
+           let existing = String(data: data, encoding: .utf8),
+           existing.count >= 16, existing.count <= 128 {
+            return existing
+        }
+        let generated = "ios-\(UUID().uuidString.lowercased())"
+        if let data = generated.data(using: .utf8) {
+            let addQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: keychainAccount,
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            ]
+            SecItemDelete(addQuery as CFDictionary)
+            SecItemAdd(addQuery as CFDictionary, nil)
+        }
+        return generated
+    }
 
     private init() {
         let defaults = UserDefaults.standard
+        welcomeEligible = !defaults.bool(forKey: Self.deviceBlockedKey)
         if let uid = AuthService.shared.firebaseUID, defaults.string(forKey: Self.usedUIDKey) == uid {
             used = defaults.integer(forKey: Self.usedKey)
         }
     }
 
-    /// What is left: the welcome credit, plus any money an admin added, minus what has been
-    /// spent, never below 0. `used` here is `used - bonus` from the customer's wallet document
-    /// (see `refresh`), so it is below 0 while added money is unspent.
-    nonisolated static func balance(rules: ShopRules, used: Int) -> Int {
-        max(0, rules.walletWelcomeAmount - used)
+    /// What is left: the welcome credit (only when this device is eligible for it), plus any
+    /// money an admin added, minus what has been spent, never below 0. `used` here is
+    /// `used - bonus` from the customer's wallet document (see `refresh`), so it is below 0
+    /// while added money is unspent.
+    nonisolated static func balance(rules: ShopRules, used: Int, welcomeEligible: Bool = true) -> Int {
+        let welcome = welcomeEligible ? rules.walletWelcomeAmount : 0
+        return max(0, welcome - used)
     }
 
     /// How much of the wallet an order of `payable` rupees uses: all it can, up to the
     /// shop's limit, off the whole bill (items, delivery and handling). It never takes
     /// the bill below ₹1, so an order is never free.
-    nonisolated static func toUse(rules: ShopRules, payable: Double, used: Int) -> Int {
+    nonisolated static func toUse(rules: ShopRules, payable: Double, used: Int, welcomeEligible: Bool = true) -> Int {
         let whole = Int(max(0, payable).rounded(.down)) - 1
         // A per-order limit of 0 means there is none.
         let cap = rules.walletMaxPerOrder > 0 ? rules.walletMaxPerOrder : Int.max
-        return max(0, min(balance(rules: rules, used: used), cap, whole))
+        return max(0, min(balance(rules: rules, used: used, welcomeEligible: welcomeEligible), cap, whole))
+    }
+
+    /// Checks whether this account is allowed to receive the welcome credit on this device.
+    /// If unclaimed, creates the immutable `walletDeviceClaims/{deviceId}` record for `uid`.
+    @discardableResult
+    func ensureDeviceClaim(uid: String? = nil, force: Bool = false) async -> Bool {
+        guard let targetUID = uid ?? AuthService.shared.firebaseUID else {
+            return welcomeEligible
+        }
+        if !force, claimCheckedUID == targetUID {
+            return welcomeEligible
+        }
+        let ref = Firestore.firestore().collection("walletDeviceClaims").document(Self.deviceId)
+        do {
+            let snapshot = try await ref.getDocument()
+            if snapshot.exists {
+                let ownerUID = snapshot.data()?["uid"] as? String
+                return applyDeviceEligibility(uid: targetUID, eligible: ownerUID == targetUID)
+            }
+            do {
+                try await ref.setData([
+                    "uid": targetUID,
+                    "claimedAt": FieldValue.serverTimestamp()
+                ])
+                return applyDeviceEligibility(uid: targetUID, eligible: true)
+            } catch {
+                // Race condition: another account may have claimed this device first.
+                if let retry = try? await ref.getDocument(), retry.exists {
+                    let ownerUID = retry.data()?["uid"] as? String
+                    return applyDeviceEligibility(uid: targetUID, eligible: ownerUID == targetUID)
+                }
+                return welcomeEligible
+            }
+        } catch {
+            return welcomeEligible
+        }
+    }
+
+    private func applyDeviceEligibility(uid: String, eligible: Bool) -> Bool {
+        claimCheckedUID = uid
+        welcomeEligible = eligible
+        UserDefaults.standard.set(!eligible, forKey: Self.deviceBlockedKey)
+        return eligible
     }
 
     /// The shopper's `used` from the server, or nil when nobody is signed in or
@@ -80,6 +169,7 @@ final class WalletStore: ObservableObject {
             let defaults = UserDefaults.standard
             defaults.set(uid, forKey: Self.usedUIDKey)
             defaults.set(used, forKey: Self.usedKey)
+            await ensureDeviceClaim(uid: uid, force: force)
             return used
         } catch {
             return nil
@@ -98,6 +188,7 @@ final class WalletStore: ObservableObject {
         if uid == watchedUID, listener != nil { return }
         stopWatching()
         watchedUID = uid
+        Task { @MainActor in await self.ensureDeviceClaim(uid: uid) }
         listener = Firestore.firestore().collection("wallets").document(uid).addSnapshotListener { [weak self] snapshot, error in
             guard error == nil, let snapshot else { return }
             let data = snapshot.data() ?? [:]
@@ -129,12 +220,14 @@ final class WalletStore: ObservableObject {
         watchedUID = nil
     }
 
-    /// Signed out: the wallet goes back to showing the full credit.
+    /// Signed out: the wallet goes back to showing the default credit (unless this device is already claimed).
     func reset() {
         stopWatching()
         readUID = nil
         readAt = .distantPast
+        claimCheckedUID = nil
         used = 0
+        welcomeEligible = !UserDefaults.standard.bool(forKey: Self.deviceBlockedKey)
     }
 
     /// The welcome is shown once on a phone.
@@ -153,7 +246,12 @@ extension CartViewModel {
     var walletOff: Int {
         let store = StoreStatusStore.shared
         guard store.isLive, !items.isEmpty else { return 0 }
-        return WalletStore.toUse(rules: store.rules, payable: bill.grandTotal, used: WalletStore.shared.used)
+        return WalletStore.toUse(
+            rules: store.rules,
+            payable: bill.grandTotal,
+            used: WalletStore.shared.used,
+            welcomeEligible: WalletStore.shared.welcomeEligible
+        )
     }
 
     /// What the shopper pays once the wallet is taken off.

@@ -16,6 +16,125 @@ import { useEffect, useState } from "react";
 
 const WELCOME_SEEN_KEY = "dashit_wallet_welcome_seen";
 const USED_CACHE_KEY = "dashit_wallet_used";
+const DEVICE_ID_KEY = "dashit_device_id";
+const DEVICE_BLOCKED_KEY = "dashit_wallet_device_blocked";
+const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 5; // 5 years
+
+let deviceClaimState = { uid: null, deviceId: null, checked: false, eligible: true };
+
+function readCookie(name) {
+  try {
+    if (typeof document === "undefined") return "";
+    const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function writeCookie(name, value) {
+  try {
+    if (typeof document === "undefined") return;
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${DEVICE_COOKIE_MAX_AGE}; SameSite=Lax`;
+  } catch (e) {}
+}
+
+function isValidDeviceId(id) {
+  return typeof id === "string" && id.length >= 16 && id.length <= 128;
+}
+
+function generateDeviceId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `web-${crypto.randomUUID()}`;
+  }
+  const rand = () => Math.random().toString(16).slice(2, 10);
+  return `web-${Date.now().toString(16)}-${rand()}-${rand()}`;
+}
+
+/**
+ * Persistent device identifier for this browser (mirrored across localStorage
+ * and a long-lived cookie so clearing just one does not reset it).
+ */
+export function getWalletDeviceId() {
+  if (typeof window === "undefined") return "";
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY) || readCookie(DEVICE_ID_KEY) || "";
+    if (!isValidDeviceId(id)) id = generateDeviceId();
+    localStorage.setItem(DEVICE_ID_KEY, id);
+    writeCookie(DEVICE_ID_KEY, id);
+    return id;
+  } catch (e) {
+    const id = readCookie(DEVICE_ID_KEY);
+    return isValidDeviceId(id) ? id : "";
+  }
+}
+
+function cachedDeviceEligible() {
+  if (typeof window === "undefined") return true;
+  try {
+    return localStorage.getItem(DEVICE_BLOCKED_KEY) !== "1";
+  } catch (e) {
+    return true;
+  }
+}
+
+function setDeviceEligibleState(uid, deviceId, eligible) {
+  const changed = deviceClaimState.eligible !== eligible;
+  deviceClaimState = { uid, deviceId, checked: true, eligible };
+  try {
+    if (typeof window !== "undefined") {
+      if (eligible) localStorage.removeItem(DEVICE_BLOCKED_KEY);
+      else localStorage.setItem(DEVICE_BLOCKED_KEY, "1");
+    }
+  } catch (e) {}
+  if (changed && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("dashit_wallet_synced"));
+  }
+  return eligible;
+}
+
+/**
+ * Checks whether the signed-in customer is allowed to receive the welcome
+ * credit on this device. If unclaimed, claims `walletDeviceClaims/{deviceId}`
+ * immutably for this uid.
+ */
+export async function ensureWalletDeviceClaim(uidOverride = null, { force = false } = {}) {
+  try {
+    const deviceId = getWalletDeviceId();
+    if (!isValidDeviceId(deviceId)) return true;
+    const [{ isFirebaseConfigured, getDb, getFirebaseAuth }, { doc, getDoc, setDoc, serverTimestamp }] = await Promise.all([
+      import("./firebase"),
+      import("firebase/firestore"),
+    ]);
+    if (!isFirebaseConfigured) return true;
+    const auth = getFirebaseAuth();
+    if (auth && typeof auth.authStateReady === "function") await auth.authStateReady();
+    const user = auth?.currentUser;
+    const uid = uidOverride || user?.uid;
+    if (!uid || user?.isAnonymous) return cachedDeviceEligible();
+    if (!force && deviceClaimState.checked && deviceClaimState.uid === uid && deviceClaimState.deviceId === deviceId) {
+      return deviceClaimState.eligible;
+    }
+    const ref = doc(getDb(), "walletDeviceClaims", deviceId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      return setDeviceEligibleState(uid, deviceId, snap.data()?.uid === uid);
+    }
+    try {
+      await setDoc(ref, { uid, claimedAt: serverTimestamp() });
+      return setDeviceEligibleState(uid, deviceId, true);
+    } catch (writeErr) {
+      // Race condition: another account may have claimed this device simultaneously.
+      const retry = await getDoc(ref);
+      if (retry.exists()) {
+        return setDeviceEligibleState(uid, deviceId, retry.data()?.uid === uid);
+      }
+      return deviceClaimState.eligible;
+    }
+  } catch (e) {
+    return deviceClaimState.eligible;
+  }
+}
 
 const wholeRupees = (value) => {
   const n = Math.floor(Number(value));
@@ -30,12 +149,14 @@ const signedRupees = (value) => {
 };
 
 /**
- * What is left in the wallet: the welcome credit, plus any money an admin added,
- * minus what has been spent. `spent` is `used - bonus` from the customer's wallet
- * document (see `fetchWalletUsed`), which is why it can be below 0.
+ * What is left in the wallet: the welcome credit (only when this device is
+ * eligible for it), plus any money an admin added, minus what has been spent.
+ * `spent` is `used - bonus` from the customer's wallet document (see
+ * `fetchWalletUsed`), which is why it can be below 0.
  */
-export function walletBalance(rules, spent) {
-  return Math.max(0, wholeRupees(rules?.walletWelcomeAmount) - signedRupees(spent));
+export function walletBalance(rules, spent, welcomeEligible = true) {
+  const welcome = welcomeEligible ? wholeRupees(rules?.walletWelcomeAmount) : 0;
+  return Math.max(0, welcome - signedRupees(spent));
 }
 
 /**
@@ -43,10 +164,10 @@ export function walletBalance(rules, spent) {
  * per-order limit, taken off the whole bill (items, delivery and handling).
  * It never takes the bill below ₹1, so an order is never free.
  */
-export function walletToUse(rules, spent, payable) {
+export function walletToUse(rules, spent, payable, welcomeEligible = true) {
   // A per-order limit of 0 means there is none.
   const cap = wholeRupees(rules?.walletMaxPerOrder) || Infinity;
-  return Math.min(walletBalance(rules, spent), cap, Math.max(0, wholeRupees(payable) - 1));
+  return Math.min(walletBalance(rules, spent, welcomeEligible), cap, Math.max(0, wholeRupees(payable) - 1));
 }
 
 export function walletWelcomeSeen() {
@@ -93,6 +214,8 @@ export async function fetchWalletUsed({ force = false } = {}) {
     // Pages share one read for a few minutes; placing or cancelling an order forces a new one.
     if (!force && lastRead.uid === user.uid && Date.now() - lastRead.at < READ_AGAIN_AFTER_MS) return lastRead.used;
     const snap = await getDoc(doc(getDb(), "wallets", user.uid));
+    // Ensure the per-device welcome credit claim is checked/recorded for this account.
+    ensureWalletDeviceClaim(user.uid, { force }).catch(() => {});
     // What was spent, less any money an admin added: below 0 while that money is unspent.
     const used = snap.exists() ? signedRupees(snap.data().used) - wholeRupees(snap.data().bonus) : 0;
     lastRead = { uid: user.uid, at: Date.now(), used };
@@ -150,6 +273,7 @@ async function startWalletWatch() {
         if (watchDocUnsub) watchDocUnsub();
         watchDocUnsub = null;
         if (!user || user.isAnonymous) return;
+        ensureWalletDeviceClaim(user.uid).catch(() => {});
         watchDocUnsub = onSnapshot(
           doc(getDb(), "wallets", user.uid),
           (snap) => {
@@ -232,4 +356,35 @@ export function useWalletUsed() {
   }, []);
 
   return used;
+}
+
+/**
+ * Whether this device is eligible for the welcome credit under the currently
+ * signed-in account. Defaults to true unless we already know another account
+ * claimed this device.
+ */
+export function useWalletWelcomeEligible() {
+  const [eligible, setEligible] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    setEligible(cachedDeviceEligible());
+    const sync = () => {
+      if (alive) setEligible(deviceClaimState.checked ? deviceClaimState.eligible : cachedDeviceEligible());
+    };
+    const load = async () => {
+      const next = await ensureWalletDeviceClaim();
+      if (alive) setEligible(next);
+    };
+    load();
+    window.addEventListener("dashit_wallet_synced", sync);
+    window.addEventListener("dashit_user_updated", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("dashit_wallet_synced", sync);
+      window.removeEventListener("dashit_user_updated", load);
+    };
+  }, []);
+
+  return eligible;
 }

@@ -31,7 +31,7 @@ import CouponsDrawer from "../components/CouponsDrawer";
 import { calculateDeliveryCharges, extraChargeFor, extraChargeLabel, shopRules } from "../lib/deliveryCharges";
 import { hapticOrderPlaced, hapticMedium, hapticLight } from "../lib/haptics";
 import { submitOrder } from "../lib/api";
-import { useWalletUsed, walletToUse, fetchWalletUsed, walletBalance } from "../lib/wallet";
+import { useWalletUsed, useWalletWelcomeEligible, walletToUse, fetchWalletUsed, walletBalance } from "../lib/wallet";
 import { newOrderCode } from "../lib/db";
 import { showOrderPlacedNotification } from "../lib/notifications";
 import { useStoreDetails, useStoreConfig, useStoreConfigLive, isCodEnabled, isCodAllowedAtNight } from "../lib/storeStatus";
@@ -350,7 +350,8 @@ export default function CheckoutPage() {
      shop's per-order limit, and never below ₹1). It waits for the shop's live settings
      like the rest of the bill. */
   const walletSpent = useWalletUsed();
-  const walletApplied = billReady ? walletToUse(rules, walletSpent, beforeWallet) : 0;
+  const welcomeEligible = useWalletWelcomeEligible();
+  const walletApplied = billReady ? walletToUse(rules, walletSpent, beforeWallet, welcomeEligible) : 0;
   const grandTotal = Math.max(0, beforeWallet - walletApplied);
 
   // Orders start at the shop's minimum (₹100 of items unless it has changed it);
@@ -883,8 +884,8 @@ export default function CheckoutPage() {
                 <span className="grow min-w-0">
                   <span className="block text-[14px] font-semibold text-content">{rupees(walletApplied)} off from your DASHit wallet</span>
                   <span className="block text-[12px] text-content-muted">
-                    {Math.max(0, walletBalance(rules, walletSpent) - walletApplied) > 0
-                      ? `${rupees(Math.max(0, walletBalance(rules, walletSpent) - walletApplied))} left in your wallet after this order`
+                    {Math.max(0, walletBalance(rules, walletSpent, welcomeEligible) - walletApplied) > 0
+                      ? `${rupees(Math.max(0, walletBalance(rules, walletSpent, welcomeEligible) - walletApplied))} left in your wallet after this order`
                       : "This uses all of your wallet"}
                   </span>
                 </span>

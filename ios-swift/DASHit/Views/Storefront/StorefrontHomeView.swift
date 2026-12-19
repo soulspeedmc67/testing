@@ -256,8 +256,8 @@ struct StorefrontHomeView: View {
         }
         .sheet(item: $walletSheet) { request in
             WalletSheet(
-                balance: WalletStore.balance(rules: storeStatus.rules, used: wallet.used),
-                credit: storeStatus.rules.walletWelcomeAmount,
+                balance: WalletStore.balance(rules: storeStatus.rules, used: wallet.used, welcomeEligible: wallet.welcomeEligible),
+                credit: wallet.welcomeEligible ? storeStatus.rules.walletWelcomeAmount : 0,
                 maxPerOrder: storeStatus.rules.walletMaxPerOrder,
                 celebrate: request.celebrate,
                 added: request.added,
@@ -278,9 +278,9 @@ struct StorefrontHomeView: View {
         }
         // The first time DASHit opens on this phone, the wallet opens with a welcome.
         .task(id: storeStatus.rules.walletWelcomeAmount) {
-            guard storeStatus.rules.walletWelcomeAmount > 0, !wallet.welcomeSeen else { return }
+            guard storeStatus.rules.walletWelcomeAmount > 0, wallet.welcomeEligible, !wallet.welcomeSeen else { return }
             try? await Task.sleep(for: .milliseconds(1200))
-            guard !Task.isCancelled, !wallet.welcomeSeen, walletSheet == nil else { return }
+            guard !Task.isCancelled, wallet.welcomeEligible, !wallet.welcomeSeen, walletSheet == nil else { return }
             wallet.markWelcomeSeen()
             walletSheet = WalletSheetRequest(celebrate: true)
         }
@@ -320,7 +320,7 @@ struct StorefrontHomeView: View {
                 Spacer(minLength: 12)
 
                 HStack(spacing: 8) {
-                    WalletChip(balance: WalletStore.balance(rules: storeStatus.rules, used: wallet.used)) {
+                    WalletChip(balance: WalletStore.balance(rules: storeStatus.rules, used: wallet.used, welcomeEligible: wallet.welcomeEligible)) {
                         walletSheet = WalletSheetRequest(celebrate: false)
                     }
                     Button {

@@ -8,7 +8,7 @@ import { hapticMedium } from "../lib/haptics";
 import { useStoredJson } from "../lib/useStoredJson";
 import { productImageUrl } from "./ProductImage";
 import { useShopRules } from "../lib/useShopRules";
-import { useWalletUsed, walletToUse } from "../lib/wallet";
+import { useWalletUsed, useWalletWelcomeEligible, walletToUse } from "../lib/wallet";
 
 /* Stable identity so an empty cart does not produce a new array each render. */
 const EMPTY_CART = [];
@@ -112,7 +112,8 @@ export default function FloatingCartBar() {
      it is worked out on the items alone, since the fees aren't known yet, so
      the bar never promises more off than the bill will give. */
   const walletSpent = useWalletUsed();
-  const walletOff = itemCount > 0 ? walletToUse(rules, walletSpent, subtotal) : 0;
+  const welcomeEligible = useWalletWelcomeEligible();
+  const walletOff = itemCount > 0 ? walletToUse(rules, walletSpent, subtotal, welcomeEligible) : 0;
   const afterWallet = Math.max(0, subtotal - walletOff);
 
   // Determine if this is a "first appearance" (from 0 items or from non-storefront page)

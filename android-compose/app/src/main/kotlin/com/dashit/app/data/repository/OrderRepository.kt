@@ -408,11 +408,16 @@ class OrderRepository(
         distanceKm: Double?,
         payment: com.dashit.app.data.OnlinePayment.Receipt? = null
     ) {
-        val payload = orderPayload(order, customer, distanceKm, payment)
+        val payload = orderPayload(order, customer, distanceKm, payment).toMutableMap()
         try {
             // Without a timeout an offline write would wait for the network forever.
             withTimeout(15_000) {
                 if (order.walletUsed > 0 && order.replacesOrderId == null) {
+                    val deviceId = com.dashit.app.data.Wallet.deviceId()
+                    if (deviceId.isNotEmpty()) {
+                        payload["deviceId"] = deviceId
+                        com.dashit.app.data.Wallet.ensureDeviceClaim(order.userId)
+                    }
                     // The order and the wallet's new total are one write: firestore.rules
                     // accept the order only with the matching wallet change.
                     val batch = db.batch()

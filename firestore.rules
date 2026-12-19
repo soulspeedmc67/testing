@@ -184,15 +184,39 @@ service cloud.firestore {
       return exists(walletPath(uid)) ? get(walletPath(uid)).data.get('bonus', 0) : 0;
     }
 
+    /* Only one account per device may use the welcome credit. The claim document
+       walletDeviceClaims/{deviceId} is immutable once created (no update/delete),
+       so a second account on the same device can never take the welcome credit. */
+    function deviceClaimPath(deviceId) {
+      return /databases/$(database)/documents/walletDeviceClaims/$(deviceId);
+    }
+
+    function deviceCanUseWelcome(uid, deviceId) {
+      return deviceId is string
+        && deviceId.size() >= 16
+        && deviceId.size() <= 128
+        && (
+          (exists(deviceClaimPath(deviceId)) && get(deviceClaimPath(deviceId)).data.uid == uid)
+          || (!exists(deviceClaimPath(deviceId)) && getAfter(deviceClaimPath(deviceId)).data.uid == uid)
+        );
+    }
+
     /* The per-order limit (`walletMaxPerOrder`; 0 or missing means no limit), and what
-       is left: the welcome credit plus any money an admin added, minus what was spent. */
+       is left: the welcome credit (once per device) plus any money an admin added,
+       minus what was spent. */
     function walletFits(order) {
       let cfg = get(/databases/$(database)/documents/config/store).data;
       let w = order.walletUsed;
       let cap = cfg.get('walletMaxPerOrder', 0);
+      let used = walletUsedNow(request.auth.uid);
+      let bonus = walletBonusNow(request.auth.uid);
+      let welcome = cfg.get('walletWelcomeAmount', 50);
+      let withinBonusOnly = used + w <= bonus;
+      let withinWithWelcome = used + w <= welcome + bonus
+        && deviceCanUseWelcome(request.auth.uid, order.get('deviceId', ''));
       return (cap == 0 || w <= cap)
-        && walletUsedNow(request.auth.uid) + w <= cfg.get('walletWelcomeAmount', 50) + walletBonusNow(request.auth.uid)
-        && getAfter(walletPath(request.auth.uid)).data.used == walletUsedNow(request.auth.uid) + w;
+        && (withinBonusOnly || withinWithWelcome)
+        && getAfter(walletPath(request.auth.uid)).data.used == used + w;
     }
 
     function walletCarriedOver(order) {
@@ -351,6 +375,21 @@ service cloud.firestore {
         allow read, create: if can('settings');
         allow update, delete: if false;
       }
+    }
+
+    // ---- Wallet device claims -----------------------------------------------
+    // One welcome credit per device. Immutable once created: a second account on
+    // the same device sees the existing claim with a different uid and gets no
+    // welcome credit (admin-granted `bonus` is unaffected).
+    match /walletDeviceClaims/{deviceId} {
+      allow get: if isSignedIn();
+      allow list: if can('orders') || can('settings');
+      allow create: if isSignedIn() && isCustomerLogin()
+        && deviceId.size() >= 16 && deviceId.size() <= 128
+        && request.resource.data.keys().hasOnly(['uid', 'claimedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.claimedAt == request.time;
+      allow update, delete: if false;
     }
 
     // ---- Orders -----------------------------------------------------------

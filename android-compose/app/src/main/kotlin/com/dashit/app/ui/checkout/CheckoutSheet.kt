@@ -164,8 +164,9 @@ fun CheckoutSheet(
     // The welcome credit in the wallet takes what it can off the whole bill (up to the shop's
     // per-order limit, never below ₹1), once the shop's settings are live like the rest of the bill.
     val walletSpent by com.dashit.app.data.Wallet.used.collectAsState()
+    val walletEligible by com.dashit.app.data.Wallet.welcomeEligible.collectAsState()
     val beforeWallet = bill.grandTotal + nightFee
-    val walletApplied = if (storeState.isLive) com.dashit.app.data.Wallet.toUse(storeState.rules, beforeWallet, walletSpent) else 0
+    val walletApplied = if (storeState.isLive) com.dashit.app.data.Wallet.toUse(storeState.rules, beforeWallet, walletSpent, walletEligible) else 0
     val totalToPay = beforeWallet - walletApplied
 
     /** Same gates as the web and iOS checkouts, then the real order write. */

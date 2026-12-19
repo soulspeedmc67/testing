@@ -1411,7 +1411,14 @@ export async function createOrder(orderData, explicitUid = null) {
       if (walletUsed > 0 && uid && uid !== "anonymous") {
         /* An order that uses the wallet and the wallet's new total are one
            write: firestore.rules accept the order only with the matching
-           wallet change, so the credit can't be spent twice. */
+           wallet change, so the credit can't be spent twice. Attach deviceId
+           and ensure this device is claimed for the welcome credit. */
+        const { getWalletDeviceId, ensureWalletDeviceClaim } = await import("./wallet");
+        const deviceId = getWalletDeviceId();
+        if (deviceId) {
+          payload.deviceId = deviceId;
+          await ensureWalletDeviceClaim(uid);
+        }
         const batch = writeBatch(db);
         batch.set(doc(db, "orders", code), payload);
         batch.set(doc(db, "wallets", uid), { used: increment(walletUsed), updatedAt: serverTimestamp() }, { merge: true });

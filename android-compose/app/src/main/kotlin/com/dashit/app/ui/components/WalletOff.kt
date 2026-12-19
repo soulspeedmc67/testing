@@ -16,15 +16,17 @@ import com.dashit.app.data.Wallet
 @Composable
 fun walletOffFor(payable: Double, hasItems: Boolean): Int {
     val used by Wallet.used.collectAsState()
+    val eligible by Wallet.welcomeEligible.collectAsState()
     val store by StoreStatus.state.collectAsState()
     if (!hasItems || !store.isLive) return 0
-    return Wallet.toUse(store.rules, payable, used)
+    return Wallet.toUse(store.rules, payable, used, eligible)
 }
 
 /** What is left in the wallet once [off] has been used on this order. */
 @Composable
 fun walletLeftAfter(off: Int): Int {
     val used by Wallet.used.collectAsState()
+    val eligible by Wallet.welcomeEligible.collectAsState()
     val store by StoreStatus.state.collectAsState()
-    return maxOf(0, Wallet.balance(store.rules, used) - off)
+    return maxOf(0, Wallet.balance(store.rules, used, eligible) - off)
 }

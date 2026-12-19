@@ -66,7 +66,7 @@ export default function PrivacyPolicyPage() {
               Privacy Policy
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-2 dark:text-content-muted">
-              Last updated: September 2026 • Effective for DASHIT User, Driver, and Merchant applications.
+              Last updated: December 2026 • Effective for DASHIT User, Driver, and Merchant applications.
             </p>
           </div>
 
@@ -95,6 +95,9 @@ export default function PrivacyPolicyPage() {
                 <strong>Order &amp; Transaction Details:</strong> Products purchased, order amounts, timestamps, payment mode details (Cash on Delivery or UPI collected upon delivery), and delivery notes.
               </li>
               <li>
+                <strong>Device Identifier (Fraud Prevention):</strong> A non-advertising device identifier (an app-generated identifier stored in the iOS Keychain, a salted hash of Android&apos;s app-scoped device ID on Android, or a browser storage identifier on the web) used strictly to prevent misuse of one-time wallet welcome credits (limiting the welcome offer to one account per device). We do not use this identifier for advertising or cross-app tracking.
+              </li>
+              <li>
                 <strong>Rider Partners (DASHit rider app only):</strong> Identity verification documents, vehicle registration, and live location while a delivery is in progress. This applies to the separate rider app, not the customer app.
               </li>
             </ul>
@@ -107,7 +110,7 @@ export default function PrivacyPolicyPage() {
               <li>To dispatch and deliver grocery orders in Anantnag.</li>
               <li>To provide live order tracking and status notifications (Order Placed, Packing, Out for Delivery, Delivered).</li>
               <li>To offer customer support via telephone, WhatsApp, or in-app support channels.</li>
-              <li>To maintain inventory accuracy and prevent unauthorized transactions.</li>
+              <li>To maintain inventory accuracy, prevent unauthorized transactions, and limit one-time promotional wallet credits to one account per device.</li>
             </ul>
           </section>
 
@@ -134,7 +137,7 @@ export default function PrivacyPolicyPage() {
                 2. Or use our <a href="/delete-account" className="text-[#FF5B00] underline font-bold">account deletion page</a>, or write to <span className="text-[#FF5B00] font-bold">support@dashit.co.in</span> with your registered phone number.
               </p>
               <p>
-                Deleting from within the app removes your profile, saved addresses and contact details immediately. Requests sent by email are actioned within 7 business days of verification. Completed order records are retained where we are required to keep them for statutory accounting obligations; they are no longer linked to a usable account.
+                Deleting from within the app removes your profile, saved addresses and contact details immediately. Requests sent by email are actioned within 7 business days of verification. Completed order records are retained where we are required to keep them for statutory accounting obligations; they are no longer linked to a usable account. A minimal device-claim record may be retained solely to prevent repeat claiming of one-time promotional wallet credits on the same device.
               </p>
             </div>
           </section>

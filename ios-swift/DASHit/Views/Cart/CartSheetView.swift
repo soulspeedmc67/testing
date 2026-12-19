@@ -150,7 +150,7 @@ struct CartSheetView: View {
     /// What the DASHit wallet takes off this order, and what's left after it.
     private var walletRow: some View {
         let off = cart.walletOff
-        let left = max(0, WalletStore.balance(rules: storeStatus.rules, used: wallet.used) - off)
+        let left = max(0, WalletStore.balance(rules: storeStatus.rules, used: wallet.used, welcomeEligible: wallet.welcomeEligible) - off)
         return HStack(spacing: 12) {
             ZStack {
                 Circle()

@@ -106,3 +106,25 @@ test("the celebration is only for money added: bonus going up, nothing else", ()
   assert.equal(bonusAdded("120", 50), 0);     // never celebrate a drop
   assert.equal(bonusAdded(null, 80), 0);      // first look on this device: record it, don't celebrate an old addition
 });
+
+test("a second account on an already-claimed device gets no welcome credit", () => {
+  const sixty = shopRules({ walletWelcomeAmount: 60, walletMaxPerOrder: 60 });
+  // First account on the device gets ₹60.
+  assert.equal(walletBalance(sixty, 0, true), 60);
+  assert.equal(walletToUse(sixty, 0, 200, true), 60);
+  // Second account on the same device gets ₹0 welcome credit.
+  assert.equal(walletBalance(sixty, 0, false), 0);
+  assert.equal(walletToUse(sixty, 0, 200, false), 0);
+});
+
+test("admin-added bonus still works on a device already claimed by another account", () => {
+  const sixty = shopRules({ walletWelcomeAmount: 60, walletMaxPerOrder: 0 });
+  // used = 0, bonus = 100 -> spent = -100.
+  assert.equal(walletBalance(sixty, -100, false), 100);
+  assert.equal(walletToUse(sixty, -100, 250, false), 100);
+  // Once ₹40 of the bonus is spent (spent = -60), ₹60 remains.
+  assert.equal(walletBalance(sixty, -60, false), 60);
+  assert.equal(walletToUse(sixty, -60, 250, false), 60);
+  // Once all ₹100 of the bonus is spent (spent = 0), ₹0 remains (no welcome credit).
+  assert.equal(walletBalance(sixty, 0, false), 0);
+});

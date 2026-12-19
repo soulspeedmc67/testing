@@ -4,7 +4,7 @@ import { motion, animate } from "framer-motion";
 import { Wallet } from "lucide-react";
 import DraggableSheet from "./ui/DraggableSheet";
 import { useShopRules } from "../lib/useShopRules";
-import { useWalletUsed, walletBalance, walletWelcomeSeen, markWalletWelcomeSeen, watchWalletCredit } from "../lib/wallet";
+import { useWalletUsed, useWalletWelcomeEligible, walletBalance, walletWelcomeSeen, markWalletWelcomeSeen, watchWalletCredit } from "../lib/wallet";
 import { hapticLight, hapticSuccess } from "../lib/haptics";
 
 /* A rupee figure that counts up from 0 once, then stays put. */
@@ -40,13 +40,14 @@ async function sprinkle() {
 export default function WalletChip({ size = "md" }) {
   const rules = useShopRules();
   const used = useWalletUsed();
+  const welcomeEligible = useWalletWelcomeEligible();
   const [open, setOpen] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [mounted, setMounted] = useState(false);
   // Rupees the shop has just added: opens the wallet with a celebration, every time.
   const [added, setAdded] = useState(0);
-  const balance = walletBalance(rules, used);
-  const credit = rules.walletWelcomeAmount;
+  const balance = walletBalance(rules, used, welcomeEligible);
+  const credit = welcomeEligible ? rules.walletWelcomeAmount : 0;
 
   useEffect(() => setMounted(true), []);
 

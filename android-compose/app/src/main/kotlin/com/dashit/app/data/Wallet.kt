@@ -2,16 +2,24 @@ package com.dashit.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.provider.Settings
 import com.dashit.app.data.auth.AuthRepository
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
+import java.util.UUID
 import kotlin.math.floor
 
 /**
@@ -29,12 +37,25 @@ import kotlin.math.floor
  */
 object Wallet {
     private const val READ_AGAIN_AFTER_MS = 5 * 60 * 1000L
+    private const val DEVICE_ID_KEY = "device_id"
+    private const val DEVICE_BLOCKED_KEY = "device_blocked"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
     private var prefs: SharedPreferences? = null
+    private var cachedDeviceId: String = ""
+    private var claimCheckedUid: String? = null
 
     private val _used = MutableStateFlow(0)
     /** The rupees of the credit this shopper has spent: what the phone last read, 0 before that. */
     val used: StateFlow<Int> = _used.asStateFlow()
+
+    private val _welcomeEligible = MutableStateFlow(true)
+    /**
+     * Whether this device is eligible for the welcome credit under the currently signed-in
+     * account. One account per device may receive it (backed by immutable Firestore doc
+     * `walletDeviceClaims/{deviceId}` and a SHA-256 hash of `ANDROID_ID` that survives reinstalls).
+     */
+    val welcomeEligible: StateFlow<Boolean> = _welcomeEligible.asStateFlow()
 
     private val _introOpen = MutableStateFlow(false)
     /** The first-launch sign-in screen is up: the welcome waits until it is gone. */
@@ -66,6 +87,7 @@ object Wallet {
         if (uid == watchedUid && registration != null) return
         stopWatching()
         watchedUid = uid
+        scope.launch { ensureDeviceClaim(uid) }
         registration = db.collection("wallets").document(uid).addSnapshotListener { snap, error ->
             if (error != null || snap == null) return@addSnapshotListener
             val bonus = maxOf(0, (snap.get("bonus") as? Number)?.toInt() ?: 0)
@@ -87,29 +109,105 @@ object Wallet {
         watchedUid = null
     }
 
-    fun init(context: Context) {
-        if (prefs != null) return
-        prefs = context.applicationContext.getSharedPreferences("dashit_wallet", Context.MODE_PRIVATE)
-        val uid = AuthRepository.uid
-        if (uid != null && prefs?.getString("uid", null) == uid) _used.value = prefs?.getInt("used", 0) ?: 0
+    /** Persistent device ID derived from ANDROID_ID (survives sign-out and app reinstall). */
+    fun deviceId(): String = cachedDeviceId
+
+    private fun computeDeviceId(context: Context, p: SharedPreferences): String {
+        val raw = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        }.getOrNull().orEmpty().trim()
+        if (raw.isNotEmpty() && raw != "9774d56d682e549c") {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest("dashit_wallet_v1:$raw".toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            return "and-${digest.take(48)}"
+        }
+        val existing = p.getString(DEVICE_ID_KEY, null)
+        if (!existing.isNullOrBlank() && existing.length in 16..128) return existing
+        val generated = "and-${UUID.randomUUID().toString().lowercase()}"
+        p.edit().putString(DEVICE_ID_KEY, generated).apply()
+        return generated
     }
 
     /**
-     * What is left: the welcome credit, plus any money an admin added, minus what has
-     * been spent, never below 0. [used] here is `used - bonus` from the customer's wallet
-     * document (see [fetchUsed]), so it is below 0 while added money is unspent.
+     * Checks whether this account is allowed to receive the welcome credit on this device.
+     * If unclaimed, creates the immutable `walletDeviceClaims/{deviceId}` record for [uid].
      */
-    fun balance(rules: ShopRules, used: Int = _used.value): Int =
-        maxOf(0, rules.walletWelcomeAmount - used)
+    suspend fun ensureDeviceClaim(uid: String? = AuthRepository.uid, force: Boolean = false): Boolean {
+        val targetUid = uid ?: return _welcomeEligible.value
+        val id = cachedDeviceId
+        if (id.length < 16 || id.length > 128) return _welcomeEligible.value
+        if (!force && claimCheckedUid == targetUid) return _welcomeEligible.value
+        val ref = db.collection("walletDeviceClaims").document(id)
+        return try {
+            val snap = ref.get().await()
+            if (snap.exists()) {
+                val eligible = snap.getString("uid") == targetUid
+                applyDeviceEligibility(targetUid, eligible)
+            } else {
+                try {
+                    ref.set(mapOf("uid" to targetUid, "claimedAt" to FieldValue.serverTimestamp())).await()
+                    applyDeviceEligibility(targetUid, true)
+                } catch (_: Exception) {
+                    val retry = runCatching { ref.get().await() }.getOrNull()
+                    if (retry != null && retry.exists()) {
+                        applyDeviceEligibility(targetUid, retry.getString("uid") == targetUid)
+                    } else {
+                        _welcomeEligible.value
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            _welcomeEligible.value
+        }
+    }
+
+    private fun applyDeviceEligibility(uid: String, eligible: Boolean): Boolean {
+        claimCheckedUid = uid
+        _welcomeEligible.value = eligible
+        prefs?.edit()?.putBoolean(DEVICE_BLOCKED_KEY, !eligible)?.apply()
+        return eligible
+    }
+
+    fun init(context: Context) {
+        if (prefs != null) return
+        val appCtx = context.applicationContext
+        val p = appCtx.getSharedPreferences("dashit_wallet", Context.MODE_PRIVATE)
+        prefs = p
+        cachedDeviceId = computeDeviceId(appCtx, p)
+        _welcomeEligible.value = !p.getBoolean(DEVICE_BLOCKED_KEY, false)
+        val uid = AuthRepository.uid
+        if (uid != null && p.getString("uid", null) == uid) _used.value = p.getInt("used", 0)
+    }
+
+    /**
+     * What is left: the welcome credit (only when this device is eligible for it), plus any
+     * money an admin added, minus what has been spent, never below 0. [used] here is
+     * `used - bonus` from the customer's wallet document (see [fetchUsed]), so it is below 0
+     * while added money is unspent.
+     */
+    fun balance(rules: ShopRules, used: Int = _used.value, welcomeEligible: Boolean = _welcomeEligible.value): Int {
+        val welcome = if (welcomeEligible) rules.walletWelcomeAmount else 0
+        return maxOf(0, welcome - used)
+    }
 
     /**
      * How much of the wallet an order of [payable] rupees uses: all it can, up to the
      * shop's limit, off the whole bill (items, delivery and handling). It never takes
      * the bill below ₹1, so an order is never free.
      */
-    fun toUse(rules: ShopRules, payable: Double, used: Int = _used.value): Int =
+    fun toUse(
+        rules: ShopRules,
+        payable: Double,
+        used: Int = _used.value,
+        welcomeEligible: Boolean = _welcomeEligible.value
+    ): Int =
         // A per-order limit of 0 means there is none.
-        minOf(balance(rules, used), if (rules.walletMaxPerOrder > 0) rules.walletMaxPerOrder else Int.MAX_VALUE, floor(maxOf(0.0, payable)).toInt() - 1).coerceAtLeast(0)
+        minOf(
+            balance(rules, used, welcomeEligible),
+            if (rules.walletMaxPerOrder > 0) rules.walletMaxPerOrder else Int.MAX_VALUE,
+            floor(maxOf(0.0, payable)).toInt() - 1
+        ).coerceAtLeast(0)
 
     /**
      * The shopper's `used` from the server, or null when nobody is signed in or
@@ -129,18 +227,21 @@ object Wallet {
             readAt = System.currentTimeMillis()
             _used.value = value
             prefs?.edit()?.putString("uid", uid)?.putInt("used", value)?.apply()
+            ensureDeviceClaim(uid, force = force)
             value
         } catch (e: Exception) {
             null
         }
     }
 
-    /** Signed out: the wallet goes back to showing the full credit. */
+    /** Signed out: the wallet goes back to showing the default credit (unless this device is already claimed). */
     fun reset() {
         stopWatching()
         readUid = null
         readAt = 0L
+        claimCheckedUid = null
         _used.value = 0
+        _welcomeEligible.value = !(prefs?.getBoolean(DEVICE_BLOCKED_KEY, false) ?: false)
     }
 
     /** The welcome is shown once on a phone. */

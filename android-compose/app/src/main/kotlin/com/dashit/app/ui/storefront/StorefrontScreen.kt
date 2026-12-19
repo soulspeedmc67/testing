@@ -259,10 +259,11 @@ fun StorefrontScreen(
         }
     }
     // The first time DASHit opens on this phone, and the first-launch screens are done, the wallet opens with a welcome.
-    LaunchedEffect(walletRules.walletWelcomeAmount, welcomeReady) {
-        if (welcomeReady && walletRules.walletWelcomeAmount > 0 && !com.dashit.app.data.Wallet.welcomeSeen()) {
+    val walletEligible by com.dashit.app.data.Wallet.welcomeEligible.collectAsState()
+    LaunchedEffect(walletRules.walletWelcomeAmount, welcomeReady, walletEligible) {
+        if (welcomeReady && walletEligible && walletRules.walletWelcomeAmount > 0 && !com.dashit.app.data.Wallet.welcomeSeen()) {
             kotlinx.coroutines.delay(700)
-            if (!com.dashit.app.data.Wallet.welcomeSeen()) {
+            if (!com.dashit.app.data.Wallet.welcomeSeen() && com.dashit.app.data.Wallet.welcomeEligible.value) {
                 com.dashit.app.data.Wallet.markWelcomeSeen()
                 walletWelcome = true
                 walletOpen = true
@@ -962,9 +963,9 @@ fun StorefrontScreen(
         }
         if (walletOpen) {
             com.dashit.app.ui.wallet.WalletSheet(
-                balance = com.dashit.app.data.Wallet.balance(walletRules, walletSpentNow),
+                balance = com.dashit.app.data.Wallet.balance(walletRules, walletSpentNow, walletEligible),
                 maxPerOrder = walletRules.walletMaxPerOrder,
-                credit = walletRules.walletWelcomeAmount,
+                credit = if (walletEligible) walletRules.walletWelcomeAmount else 0,
                 celebrate = walletWelcome,
                 added = walletAdded,
                 onDismiss = {
@@ -1137,7 +1138,8 @@ private fun StorefrontHeader(
                 // Top right: the wallet (what is left of the welcome credit), then the profile button.
                 val rules = store.rules
                 val walletSpent by com.dashit.app.data.Wallet.used.collectAsState()
-                val walletBalance = com.dashit.app.data.Wallet.balance(rules, walletSpent)
+                val walletEligible by com.dashit.app.data.Wallet.welcomeEligible.collectAsState()
+                val walletBalance = com.dashit.app.data.Wallet.balance(rules, walletSpent, walletEligible)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.dashit.app.ui.wallet.WalletChip(balance = walletBalance, onClick = onOpenWallet)
                 Box(

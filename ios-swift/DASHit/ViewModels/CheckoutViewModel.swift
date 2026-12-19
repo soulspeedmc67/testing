@@ -49,7 +49,12 @@ final class CheckoutViewModel: ObservableObject {
     func walletApplied(for cart: CartViewModel) -> Int {
         let store = StoreStatusStore.shared
         guard store.isLive else { return 0 }
-        return WalletStore.toUse(rules: store.rules, payable: cart.bill.grandTotal, used: WalletStore.shared.used)
+        return WalletStore.toUse(
+            rules: store.rules,
+            payable: cart.bill.grandTotal,
+            used: WalletStore.shared.used,
+            welcomeEligible: WalletStore.shared.welcomeEligible
+        )
     }
 
     func reloadSavedAddress() {

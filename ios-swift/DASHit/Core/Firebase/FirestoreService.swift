@@ -331,9 +331,12 @@ final class FirestoreService {
     /// order only with the matching wallet change, so the credit can't be
     /// spent twice.
     func createOrder(_ order: Order, customer: UserProfile, distanceKm: Double?, payment: PaymentReceipt? = nil) async throws {
-        let document = orderPayload(order, customer: customer, distanceKm: distanceKm, payment: payment)
+        var document = orderPayload(order, customer: customer, distanceKm: distanceKm, payment: payment)
         let ref = db.collection("orders").document(order.id)
         if order.walletUsed > 0 && order.replacesOrderId == nil {
+            let deviceId = WalletStore.deviceId
+            document["deviceId"] = deviceId
+            await WalletStore.shared.ensureDeviceClaim(uid: order.userId)
             let batch = db.batch()
             batch.setData(document, forDocument: ref)
             batch.setData(
