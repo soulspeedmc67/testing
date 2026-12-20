@@ -59,8 +59,25 @@ data class ShopRules(
     val etaBufferMinutes: Double = 3.0,
     val etaMinMinutes: Double = 8.0,
     val highDemandMinutes: Int = 18,
-    val orderChangeSeconds: Int = 30
+    val orderChangeSeconds: Int = 30,
+    /**
+     * Oldest Android version the shop still accepts (`minAndroidVersion` like "1.2.12"
+     * and `minAndroidVersionCode` like 10212). 0 or blank allows every version.
+     * Shared wording (`updateTitle`, `updateMessage`) matches the iPhone update screen.
+     */
+    val minAndroidVersion: String = "",
+    val minAndroidVersionCode: Int = 0,
+    val updateTitle: String = "",
+    val updateMessage: String = ""
 ) {
+    /** True when this installed Android app is older than the shop's minimum version. */
+    val mustUpdate: Boolean
+        get() {
+            val needed = if (minAndroidVersionCode > 0) minAndroidVersionCode else parseVersionCode(minAndroidVersion) ?: 0
+            if (needed <= 0) return false
+            val current = parseVersionCode(com.dashit.app.BuildConfig.VERSION_NAME) ?: return false
+            return current < needed
+        }
     /** The extra charge on an order placed now, in whole rupees; 0 while it is off. */
     val extraCharge: Double
         get() = if (extraChargeOn) maxOf(0.0, extraChargeAmount) else 0.0
@@ -119,13 +136,33 @@ data class ShopRules(
                 etaBufferMinutes = minOf(60.0, amount("etaBufferMinutes", d.etaBufferMinutes)),
                 etaMinMinutes = minOf(120.0, amount("etaMinMinutes", d.etaMinMinutes)),
                 highDemandMinutes = minOf(240.0, amount("highDemandMinutes", d.highDemandMinutes.toDouble())).toInt(),
-                orderChangeSeconds = minOf(600.0, maxOf(10.0, amount("orderChangeSeconds", d.orderChangeSeconds.toDouble()))).toInt()
+                orderChangeSeconds = minOf(600.0, maxOf(10.0, amount("orderChangeSeconds", d.orderChangeSeconds.toDouble()))).toInt(),
+                minAndroidVersion = (snapshot.get("minAndroidVersion") as? String).orEmpty().trim(),
+                minAndroidVersionCode = amount("minAndroidVersionCode", 0.0).toInt(),
+                updateTitle = (snapshot.get("updateTitle") as? String).orEmpty().trim().take(UPDATE_TITLE_MAX),
+                updateMessage = (snapshot.get("updateMessage") as? String).orEmpty().trim().take(UPDATE_MESSAGE_MAX)
             )
         }
 
         const val EXTRA_CHARGE_MAX = 500.0
         const val WALLET_MAX = 5000
+        const val UPDATE_TITLE_MAX = 60
+        const val UPDATE_MESSAGE_MAX = 300
         const val DEFAULT_EXTRA_CHARGE_LABEL = "Extra delivery charge"
+
+        /** "1.2.12" -> 10212, "1.2" -> 10200; null for anything that isn't a version. */
+        fun parseVersionCode(text: String?): Int? {
+            val parts = text.orEmpty().trim().split('.')
+            if (parts.isEmpty() || parts.size > 3) return null
+            val numbers = mutableListOf<Int>()
+            for (part in parts) {
+                val n = part.toIntOrNull() ?: return null
+                if (n !in 0..99) return null
+                numbers.add(n)
+            }
+            while (numbers.size < 3) numbers.add(0)
+            return numbers[0] * 10_000 + numbers[1] * 100 + numbers[2]
+        }
 
         /** The extra charge's name on the bill: what the shop called it, or "Extra delivery charge". */
         fun extraChargeTitle(label: String?): String = cleanExtraLabel(label).ifEmpty { DEFAULT_EXTRA_CHARGE_LABEL }

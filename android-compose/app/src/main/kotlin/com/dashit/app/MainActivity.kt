@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
                 LaunchedEffect(showSplash, showWelcomeAuth) {
                     if (!showSplash && !showWelcomeAuth) AppReveal.reveal()
                 }
+                val storeState by StoreStatus.state.collectAsState()
                 Box(modifier = Modifier.fillMaxSize()) {
                     StorefrontScreen(storefrontVm = storefrontViewModel)
                     if (showWelcomeAuth) {
@@ -132,6 +133,9 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
                             showWelcomeAuth = false
                             AppReveal.reveal()
                         })
+                    }
+                    if (storeState.rules.mustUpdate) {
+                        com.dashit.app.ui.components.UpdateRequiredSheet(rules = storeState.rules)
                     }
                     if (showSplash) {
                         SplashOverlay(

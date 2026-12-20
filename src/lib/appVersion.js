@@ -33,6 +33,14 @@ export function minIosVersionPatch(text) {
   return { minIosVersion: version, minIosVersionCode: code };
 }
 
+/** The two fields to save on config/store for a typed Android version; blank lets every version order. */
+export function minAndroidVersionPatch(text) {
+  const version = String(text ?? "").trim();
+  const code = version === "" ? 0 : versionCode(version);
+  if (code === null) return null;
+  return { minAndroidVersion: version, minAndroidVersionCode: code };
+}
+
 export const UPDATE_TITLE_MAX = 60;
 export const UPDATE_MESSAGE_MAX = 300;
 

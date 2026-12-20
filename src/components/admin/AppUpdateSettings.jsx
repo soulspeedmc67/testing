@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Smartphone, Loader2 } from "lucide-react";
 import {
   minIosVersionPatch,
+  minAndroidVersionPatch,
   updateTextPatch,
   DEFAULT_UPDATE_TITLE,
   DEFAULT_UPDATE_MESSAGE,
@@ -19,6 +20,9 @@ export default function AppUpdateSettings({ storeConfig = null, onSave, darkMode
   const saved = String(storeConfig?.minIosVersion || "");
   const [version, setVersion] = useState(saved);
   const [saving, setSaving] = useState(false);
+  const savedAndroid = String(storeConfig?.minAndroidVersion || "");
+  const [androidVersion, setAndroidVersion] = useState(savedAndroid);
+  const [savingAndroid, setSavingAndroid] = useState(false);
   const savedTitle = String(storeConfig?.updateTitle || "");
   const savedMessage = String(storeConfig?.updateMessage || "");
   const [title, setTitle] = useState(savedTitle);
@@ -27,6 +31,7 @@ export default function AppUpdateSettings({ storeConfig = null, onSave, darkMode
 
   // Another device may change the setting while this screen is open.
   useEffect(() => setVersion(saved), [saved]);
+  useEffect(() => setAndroidVersion(savedAndroid), [savedAndroid]);
   useEffect(() => setTitle(savedTitle), [savedTitle]);
   useEffect(() => setMessage(savedMessage), [savedMessage]);
 
@@ -46,6 +51,37 @@ export default function AppUpdateSettings({ storeConfig = null, onSave, darkMode
   const typed = version.trim();
   const patch = minIosVersionPatch(typed);
   const changed = typed !== saved;
+
+  const typedAndroid = androidVersion.trim();
+  const patchAndroid = minAndroidVersionPatch(typedAndroid);
+  const changedAndroid = typedAndroid !== savedAndroid;
+
+  const saveAndroid = async (next) => {
+    if (!onSave || savingAndroid) return;
+    const fields = minAndroidVersionPatch(next);
+    if (!fields) return alert("Write the version the way Google Play shows it, like 1.2.13.");
+    if (
+      fields.minAndroidVersionCode > 0 &&
+      !window.confirm(
+        `Android apps older than ${fields.minAndroidVersion} will show a required update screen.\n\nOnly do this once version ${fields.minAndroidVersion} is on Google Play. Go ahead?`
+      )
+    ) {
+      return;
+    }
+    setSavingAndroid(true);
+    try {
+      await onSave(
+        fields,
+        fields.minAndroidVersionCode > 0
+          ? `Saved. Android apps older than ${fields.minAndroidVersion} must update.`
+          : "Saved. Every version of the Android app is allowed."
+      );
+    } catch (e) {
+      // The console shows why; the box keeps what was typed.
+    } finally {
+      setSavingAndroid(false);
+    }
+  };
 
   const save = async (next) => {
     if (!onSave || saving) return;
@@ -142,9 +178,65 @@ export default function AppUpdateSettings({ storeConfig = null, onSave, darkMode
           : "Now: every version of the iPhone app can order."}{" "}
         {typed && !patch ? "Write it the way the App Store shows it, like 1.0.3. " : ""}
         Only put a version that is already on the App Store, or nobody on an iPhone can order. Apps from before this
-        setting existed (1.0.2 and older) can&apos;t show the update screen: their order is refused instead. This does
-        not change the website or the Android app.
+        setting existed (1.0.2 and older) can&apos;t show the update screen: their order is refused instead.
       </p>
+
+      {/* Android minimum version */}
+      <div className="pt-3 mt-1 border-t border-slate-200 dark:border-zinc-800 space-y-2">
+        <p className="text-xs font-black text-slate-900 dark:text-white">Android app updates</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveAndroid(typedAndroid);
+          }}
+          className="flex items-end gap-2 flex-wrap"
+        >
+          <div>
+            <label htmlFor="min-android-version" className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 mb-1">
+              Oldest Android version allowed
+            </label>
+            <input
+              id="min-android-version"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={androidVersion}
+              onChange={(e) => setAndroidVersion(e.target.value)}
+              placeholder="e.g. 1.2.13"
+              className={`w-32 text-xs font-bold px-3 py-2 rounded-xl border outline-none ${
+                darkMode
+                  ? "bg-[#1A1D26] border-zinc-700 text-white focus:border-[#FF5B00]"
+                  : "bg-slate-50 border-slate-200 text-slate-900 focus:border-[#FF5B00]"
+              }`}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingAndroid || !changedAndroid || !patchAndroid}
+            className="inline-flex items-center gap-1.5 bg-[#FF5B00] hover:bg-[#E04E00] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
+          >
+            {savingAndroid && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            Save
+          </button>
+          {savedAndroid && (
+            <button
+              type="button"
+              disabled={savingAndroid}
+              onClick={() => saveAndroid("")}
+              className="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+            >
+              Allow every version
+            </button>
+          )}
+        </form>
+        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+          {savedAndroid
+            ? `Now: Android apps older than ${savedAndroid} must update.`
+            : "Now: every version of the Android app is allowed."}{" "}
+          {typedAndroid && !patchAndroid ? "Write it the way Google Play shows it, like 1.2.13. " : ""}
+          Only put a version that is already live on Google Play (available from Android 1.2.13 onward).
+        </p>
+      </div>
 
       {/* What the update screen says */}
       <div className="pt-3 mt-1 border-t border-slate-200 dark:border-zinc-800 space-y-3">
