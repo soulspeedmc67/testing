@@ -38,6 +38,28 @@ enum AppVersion {
         guard let needed = code(from: minimum) else { return false }
         return code < needed
     }
+
+    /// Asks the App Store whether a newer version of DASHit is live (returns its
+    /// version string, or nil if offline, unavailable, or not newer).
+    static func fetchLatestAppStoreVersion() async -> String? {
+        guard let url = URL(string: "https://itunes.apple.com/lookup?bundleId=com.dashit.app&country=in") else {
+            return nil
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.httpMethod = "GET"
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let results = json["results"] as? [[String: Any]],
+                  let version = results.first?["version"] as? String else {
+                return nil
+            }
+            return isOlder(than: version) ? version : nil
+        } catch {
+            return nil
+        }
+    }
 }
 
 #if !ADMIN_APP_TARGET
@@ -80,20 +102,42 @@ final class UpdateGate {
     }
 }
 
-/// Invisible. Watches the shop's minimum version and keeps the sheet in step.
+/// Invisible. Watches both the shop's minimum version (`config/store`) and the
+/// live App Store version, so every new release prompts users to update automatically.
 struct UpdateGateWatcher: View {
     @ObservedObject private var store = StoreStatusStore.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var storeHasNewerVersion = false
+    @State private var lastCheckedAt = Date.distantPast
+
+    private var requiresUpdate: Bool {
+        store.rules.mustUpdate || storeHasNewerVersion
+    }
 
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
-            .onChange(of: store.rules.mustUpdate, initial: true) { _, required in
+            .onChange(of: requiresUpdate, initial: true) { _, required in
                 UpdateGate.shared.set(required: required)
             }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { UpdateGate.shared.set(required: store.rules.mustUpdate) }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active {
+                    UpdateGate.shared.set(required: requiresUpdate)
+                    checkAppStoreIfNeeded()
+                }
             }
+    }
+
+    private func checkAppStoreIfNeeded() {
+        // Check at most once every 30 minutes while the app returns to foreground.
+        guard Date().timeIntervalSince(lastCheckedAt) > 30 * 60 else { return }
+        lastCheckedAt = Date()
+        Task {
+            if await AppVersion.fetchLatestAppStoreVersion() != nil {
+                storeHasNewerVersion = true
+                UpdateGate.shared.set(required: true)
+            }
+        }
     }
 }
 

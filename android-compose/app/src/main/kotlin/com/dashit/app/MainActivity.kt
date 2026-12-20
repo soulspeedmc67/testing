@@ -153,6 +153,41 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
 
     private companion object {
         const val WELCOME_SEEN_KEY = "seen_auth_welcome"
+        const val PLAY_UPDATE_REQUEST_CODE = 4097
+    }
+
+    private val appUpdateManager by lazy {
+        com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(this)
+    }
+
+    /**
+     * Checks Google Play for a newer live version and launches the immediate
+     * full-screen update flow automatically. Safe no-op if offline or installed
+     * outside Google Play.
+     */
+    private fun checkForPlayStoreUpdate() {
+        runCatching {
+            appUpdateManager.appUpdateInfo.addOnSuccessListener { info ->
+                val available = info.updateAvailability() ==
+                    com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE
+                val inProgress = info.updateAvailability() ==
+                    com.google.android.play.core.install.model.UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                val immediateAllowed = info.isUpdateTypeAllowed(
+                    com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE
+                )
+                if ((available || inProgress) && immediateAllowed) {
+                    runCatching {
+                        @Suppress("DEPRECATION")
+                        appUpdateManager.startUpdateFlowForResult(
+                            info,
+                            com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE,
+                            this,
+                            PLAY_UPDATE_REQUEST_CODE
+                        )
+                    }
+                }
+            }
+        }
     }
 
     // Razorpay's checkout reports back here; the payment code does the rest.
@@ -200,6 +235,8 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
         OrderRepository.shared.noteDelivery()
         // A payment the app couldn't confirm last time may have gone through.
         com.dashit.app.data.PaymentRecovery.start()
+        // Prompt automatically whenever a newer release is live on Google Play.
+        checkForPlayStoreUpdate()
     }
 
     override fun onStop() {

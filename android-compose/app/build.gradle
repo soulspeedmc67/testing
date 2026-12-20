@@ -15,8 +15,8 @@ android {
         targetSdk 36
         // Well above the old web-wrapper app (android/, same app ID, up to 6), so
         // this native app always installs over it and never the other way round.
-        versionCode 118
-        versionName "1.2.13"
+        versionCode 119
+        versionName "1.2.14"
 
         // The sign-in server next to the website (public/api/auth/). A test build
         // can use another: ./gradlew installDebug -PsignInServer=http://127.0.0.1:8099/api/auth/
@@ -145,6 +145,10 @@ dependencies {
 
     // OpenStreetMap (osmdroid)
     implementation 'org.osmdroid:osmdroid-android:6.1.20'
+
+    // Google Play In-App Updates (automatically prompts users whenever a new version is live)
+    implementation 'com.google.android.play:app-update:2.1.0'
+    implementation 'com.google.android.play:app-update-ktx:2.1.0'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
