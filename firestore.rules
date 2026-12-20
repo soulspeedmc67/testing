@@ -192,12 +192,12 @@ service cloud.firestore {
     }
 
     function deviceCanUseWelcome(uid, deviceId) {
-      return deviceId is string
-        && deviceId.size() >= 16
-        && deviceId.size() <= 128
-        && (
-          (exists(deviceClaimPath(deviceId)) && get(deviceClaimPath(deviceId)).data.uid == uid)
-          || (!exists(deviceClaimPath(deviceId)) && getAfter(deviceClaimPath(deviceId)).data.uid == uid)
+      return deviceId == ''
+        || (
+          deviceId is string
+          && deviceId.size() >= 16
+          && deviceId.size() <= 128
+          && (!exists(deviceClaimPath(deviceId)) || get(deviceClaimPath(deviceId)).data.uid == uid)
         );
     }
 
