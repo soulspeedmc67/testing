@@ -1,16 +1,26 @@
 import SwiftUI
+import FirebaseFirestore
 
+/// A single owner-selected theme across every customer device.
 @Observable
 final class SeasonStore {
     static let shared = SeasonStore()
-    private static let key = "dashit_season"
+    private(set) var selection: Season = .classic
+    @ObservationIgnored private var listener: ListenerRegistration?
 
-    var selection: Season {
-        didSet { UserDefaults.standard.set(selection.rawValue, forKey: Self.key) }
-    }
+    private init() {}
 
-    private init() {
-        selection = Season(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .classic
+    @MainActor
+    func start() {
+        guard listener == nil else { return }
+        listener = Firestore.firestore().collection("config").document("season")
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard error == nil, let snapshot, !snapshot.metadata.hasPendingWrites else { return }
+                let value = snapshot.data()?["active"] as? String ?? ""
+                Task { @MainActor in
+                    self?.selection = Season(rawValue: value) ?? .classic
+                }
+            }
     }
 }
 

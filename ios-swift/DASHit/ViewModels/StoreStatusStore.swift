@@ -28,6 +28,7 @@ final class StoreStatusStore: ObservableObject {
     static let defaultCloseReason = "Night hours — reopening tomorrow at 7:00 AM"
 
     private init() {
+        SeasonStore.shared.start()
         listener = FirestoreService.shared.listenStoreConfig { [weak self] isOpen, closeReason, highDemand, nightCharge, rules, delayNotice, isLive in
             guard let self = self else { return }
             withAnimation(.dashitSpring) {
