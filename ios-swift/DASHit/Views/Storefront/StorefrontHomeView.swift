@@ -567,7 +567,7 @@ struct StorefrontHomeView: View {
 
             LazyVGrid(columns: tileColumns, spacing: 12) {
                 ForEach(vm.topCategoryTiles) { tile in
-                    CategoryCollageTile(tile: tile) {
+                    CategoryCard(tile: tile) {
                         vm.selectCategory(tile.name)
                     }
                 }

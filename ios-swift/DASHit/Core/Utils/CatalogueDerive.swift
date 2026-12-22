@@ -78,21 +78,18 @@ enum CatalogueDerive {
                 }
         }
 
-        derived.categories = remoteCategories.isEmpty ? ownCategories : remoteCategories
-        var filled = shelves(derived.categories)
-        // Shelves set in Firestore whose names match none of the products would
-        // leave the Categories tab and the home feed empty: fall back to one
-        // shelf per product category.
-        if filled.isEmpty && !remoteCategories.isEmpty {
-            derived.categories = ownCategories
-            filled = shelves(ownCategories)
+        // Keep configured order and include shelves missing from a partial remote list.
+        var seen = Set<String>()
+        let filled = (shelves(remoteCategories) + shelves(ownCategories)).filter {
+            seen.insert(key($0.category.name)).inserted
         }
+        derived.categories = filled.map { $0.category }
 
         derived.categoryTiles = filled.map { entry in
             CategoryTile(
                 id: entry.category.id,
                 name: entry.category.name,
-                previewImages: entry.products.prefix(4).map(\.img),
+                previewImages: entry.products.first(where: { hasPhoto($0) }).map { [$0.img] } ?? [],
                 productCount: entry.products.count
             )
         }

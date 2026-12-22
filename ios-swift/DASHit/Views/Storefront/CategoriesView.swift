@@ -1,13 +1,9 @@
 import SwiftUI
 
-/// Categories tab: a few departments down the left, and on the right the
-/// picked department's categories as chips, the shelves inside the picked
-/// category as smaller chips, and its products in a two-column grid.
-/// (The sidebar used to list every category, which is a lot to take in.)
+/// Choose a category directly, then filter its products by shelf.
 struct CategoriesView: View {
     @StateObject private var vm = StorefrontViewModel()
     @ObservedObject private var cart = CartViewModel.shared
-    @State private var selectedDepartmentID: String? = nil
     @State private var selectedCategoryID: String? = nil
     /// The shelf inside the category; "" shows all of it.
     @State private var selectedSub = ""
@@ -15,17 +11,10 @@ struct CategoriesView: View {
     @State private var opensCartAfterDetail = false
     @State private var ageGateProduct: Product? = nil
 
-    private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 2)
+    private let gridColumns = [GridItem(.adaptive(minimum: 124), spacing: 8, alignment: .top)]
     private static let sidebarWidth: CGFloat = 88
 
-    private var departments: [Department] { vm.departments }
-
-    private var selectedDepartment: Department? {
-        departments.first(where: { $0.id == selectedDepartmentID }) ?? departments.first
-    }
-
-    /// The categories inside the picked department.
-    private var tiles: [CategoryTile] { selectedDepartment?.tiles ?? [] }
+    private var tiles: [CategoryTile] { vm.categoryTiles }
 
     private var selectedTile: CategoryTile? {
         tiles.first(where: { $0.id == selectedCategoryID }) ?? tiles.first
@@ -121,8 +110,8 @@ struct CategoriesView: View {
                 CategorySidebarSkeleton()
             } else {
                 LazyVStack(spacing: 2) {
-                    ForEach(departments) { department in
-                        sidebarItem(department)
+                    ForEach(tiles) { tile in
+                        sidebarItem(tile)
                     }
                 }
                 .padding(.vertical, 6)
@@ -133,21 +122,12 @@ struct CategoriesView: View {
         .background(Color.surfaceSunken)
     }
 
-    private func sidebarItem(_ department: Department) -> some View {
-        let isSelected = department.id == selectedDepartment?.id
-        // The department shows its first category's photo.
-        let tile = CategoryTile(
-            id: department.id,
-            name: department.title,
-            previewImages: department.tiles.first?.previewImages ?? [],
-            productCount: department.tiles.reduce(0) { $0 + $1.productCount }
-        )
-
+    private func sidebarItem(_ tile: CategoryTile) -> some View {
+        let isSelected = tile.id == selectedTile?.id
         return Button {
             guard !isSelected else { return }
             HapticsManager.shared.selection()
-            selectedDepartmentID = department.id
-            selectedCategoryID = nil
+            selectedCategoryID = tile.id
             selectedSub = ""
         } label: {
             VStack(spacing: 6) {
@@ -158,7 +138,7 @@ struct CategoriesView: View {
                             if let image = phase.image {
                                 image
                                     .resizable()
-                                    .scaledToFill()
+                                    .scaledToFit().padding(5)
                             } else if phase.error == nil && tile.previewImages.first?.isEmpty == false {
                                 ShimmerView()
                             } else {
@@ -173,7 +153,7 @@ struct CategoriesView: View {
                     .font(.system(size: 11, weight: isSelected ? .bold : .medium))
                     .foregroundColor(isSelected ? .textPrimary : .textMuted)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .padding(.horizontal, 4)
             }
             .frame(maxWidth: .infinity)
@@ -214,13 +194,8 @@ struct CategoriesView: View {
                 emptyShelf
             } else {
                 VStack(alignment: .leading, spacing: 12) {
-                    chipRow(tiles.map { Chip(id: $0.id, label: $0.name) }, selected: selectedTile?.id ?? "", filled: true) { id in
-                        HapticsManager.shared.selection()
-                        selectedCategoryID = id
-                        selectedSub = ""
-                    }
                     if subShelves.count > 1 {
-                        chipRow([Chip(id: "", label: "All")] + subShelves.map { Chip(id: $0, label: $0) }, selected: selectedSub, filled: false) { id in
+                        chipRow([Chip(id: "", label: "All")] + subShelves.map { Chip(id: $0, label: $0) }, selected: selectedSub) { id in
                             selectedSub = id
                         }
                     }
@@ -252,33 +227,31 @@ struct CategoriesView: View {
         .id("\(selectedTile?.id ?? "")|\(selectedSub)")
     }
 
-    /// A row of chips that scrolls sideways. `filled` marks the picked one
-    /// solid (categories); otherwise with an orange outline (shelves).
-    private func chipRow(_ chips: [Chip], selected: String, filled: Bool, onSelect: @escaping (String) -> Void) -> some View {
+    private func chipRow(_ chips: [Chip], selected: String, onSelect: @escaping (String) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(chips) { chip in
-                    chipButton(chip, isSelected: chip.id == selected, filled: filled, onSelect: onSelect)
+                    chipButton(chip, isSelected: chip.id == selected, onSelect: onSelect)
                 }
             }
         }
     }
 
-    private func chipButton(_ chip: Chip, isSelected: Bool, filled: Bool, onSelect: @escaping (String) -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: filled ? 12 : 16, style: .continuous)
-        let background: Color = (isSelected && filled) ? .textPrimary : .surfaceRaised
-        let border: Color = isSelected ? (filled ? .textPrimary : .brandOrange) : .hairline
-        let text: Color = isSelected ? (filled ? .surface : .brandAccent) : .textSecondary
+    private func chipButton(_ chip: Chip, isSelected: Bool, onSelect: @escaping (String) -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let background: Color = .surfaceRaised
+        let border: Color = isSelected ? .brandOrange : .hairline
+        let text: Color = isSelected ? .brandAccent : .textSecondary
 
         return Button {
             onSelect(chip.id)
         } label: {
             Text(chip.label)
-                .font(.system(size: filled ? 13 : 12, weight: isSelected ? .bold : .medium))
+                .font(.system(size: 12, weight: isSelected ? .bold : .medium))
                 .foregroundColor(text)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
-                .padding(.vertical, filled ? 8 : 6)
+                .padding(.vertical, 9)
                 .background(background, in: shape)
                 .overlay(shape.strokeBorder(border, lineWidth: 1))
         }
@@ -290,10 +263,10 @@ struct CategoriesView: View {
             Image(systemName: "square.grid.2x2")
                 .font(.system(size: 28))
                 .foregroundColor(.textFaint)
-            Text(departments.isEmpty ? "No categories yet" : "Nothing here right now")
+            Text(tiles.isEmpty ? "No categories yet" : "Nothing here right now")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.textSecondary)
-            Text(departments.isEmpty ? "Products are still on their way. Check back in a moment." : "Pick another category on the left.")
+            Text(tiles.isEmpty ? "Products are still on their way. Check back in a moment." : "Pick another category on the left.")
                 .font(.system(size: 13))
                 .foregroundColor(.textMuted)
         }
