@@ -167,6 +167,7 @@ jobs:
             ENABLE_USER_SCRIPT_SANDBOXING=NO \
             "${SHOP_FLAGS[@]}"
 
+          if [ "$GITHUB_REF_NAME" = "codex/seasonal-testflight" ]; then exit 0; fi
           echo "=== Building DASHit Admin Console App Archive ==="
           xcodebuild archive \
             -project DASHit.xcodeproj \
@@ -243,10 +244,20 @@ jobs:
           }
 
           sign_and_package "DASHit.xcarchive" "DASHit" "DASHit-Native.ipa" "$RUNNER_TEMP/build_pp.mobileprovision"
+          if [ "$GITHUB_REF_NAME" = "codex/seasonal-testflight" ]; then
+            test -f "$RUNNER_TEMP/widget_pp.mobileprovision"
+            test -d Payload/DASHit.app/PlugIns
+            for icon in AppIconChristmas AppIconEid; do
+              /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" Payload/DASHit.app/Info.plist >/dev/null
+            done
+            codesign --verify --deep --strict Payload/DASHit.app
+            echo "Verified DASHit shop build $BUILD_VER and both seasonal icons"
+            exit 0
+          fi
           sign_and_package "DASHitAdmin.xcarchive" "DASHitAdmin" "DASHit-Admin.ipa" "$RUNNER_TEMP/admin_pp.mobileprovision"
 
       - name: Upload Native iOS IPA Artifact
-        if: always()
+        if: always() && github.ref_name != 'codex/seasonal-testflight'
         # A full artifact store must not stop the TestFlight upload below.
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -256,7 +267,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Native Admin IPA Artifact
-        if: always()
+        if: always() && github.ref_name != 'codex/seasonal-testflight'
         # A full artifact store must not stop the TestFlight upload below.
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -307,14 +318,15 @@ jobs:
           fi
 
           if [ $UPLOAD_SUCCESS -eq 0 ]; then
-            echo "WARNING: TestFlight upload did not complete. The signed IPA artifact is saved above."
+            echo "::error::TestFlight upload did not complete."
+            exit 1
           else
             echo "SUCCESS: Native Swift IPA uploaded to Apple TestFlight!"
           fi
 
       - name: Upload Admin App to TestFlight
         # Needs the admin profile, and an app for com.dashit.admin in App Store Connect.
-        if: inputs.skip_testflight != true && env.ADMIN_PROVISION_PROFILE_BASE64 != '' && env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''
+        if: github.ref_name != 'codex/seasonal-testflight' && inputs.skip_testflight != true && env.ADMIN_PROVISION_PROFILE_BASE64 != '' && env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''
         env:
           ADMIN_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_ADMIN_PROVISION_PROFILE_BASE64 }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
