@@ -53,6 +53,13 @@ enum Shelves {
     }
 
     private static let table: [(String, String, String)] = [
+        ("Home Care", "Cleaners", #"\b(cherry (black|blossom|liq blk|neutral|red)|handy shine)\b"#),
+        ("Home Care", "Fragrances", #"\bzed black\b"#),
+        ("Beverages", "Juices", #"\b(del ?monte green apple|fruit vera|real alphanso mango|raw mixed fruit|3sisters fruit)\b"#),
+        ("Sweets & Chocolates", "Candy & gum", #"\b(naturo .*fruit bar|hubba bubba|roshen bonny fruit)\b"#),
+        ("Sweets & Chocolates", "Chocolates", #"\b(amul|sapphire) fruit (n |and )?nut\b"#),
+        ("Personal Care", "Skin care", #"\bmoisturi[sz]ing cream\b"#),
+        ("Others", "", #"\b(ajwah alphanso mango|famley apple date|golden crown pineapple|phaluda banana|plix acp apple)\b"#),
         ("Pet Care", "Cat & dog food", #"\b(whiskas|whi|pedigree|drools?|drolls|me ?o|meow|pure ?pet|kitekat|sheba|grainzero|kitty yums|kitten|temptation dry)\b"#),
         ("Pet Care", "Pet supplies", #"\b(cat (litter|nip|ball|pumpkin)|pet (toy|bowl|collar)|dog (toy|collar|leash)|bow collar|puppy)\b"#),
         ("Ice Cream", "", #"\b(kwality|kw|magnum|cornetto|corenetto|kulfi|kulfeez|ice ?cream|ice candy|cream ?bell|vadilal|sundae|capella|choco bar|cassat+a|sorbet)\b"#),
@@ -94,7 +101,7 @@ enum Shelves {
         ("Beverages", "Water", #"\b(mineral water|drinking water|packaged water|coconut water|tender coconut|bisleri|aquafina|kinley|bailey|kashmir springs)\b"#),
         ("Sweets & Chocolates", "Chocolates", #"\b(dairy milk|kit ?kat|hershe?y\w* kisses|snic?kers|ferr[eo]r?o|kinder|galaxy)\b"#),
         ("Biscuits", "Wafers & rusks", #"\b(wafers?|waffy|rusks?|toasts?|rik rak)\b"#),
-        ("Biscuits", "Cookies", #"\b(cookies?|good ?day|unibic|dark fantasy|milano|mom s magic|chocochip|choco chip)\b"#),
+        ("Biscuits", "Cookies", #"\b(cookies?|good ?day|unibic|dark fantasy|milano|mom ?s magic|chocochip|choco chip)\b"#),
         ("Biscuits", "Biscuits", #"\b(biscuits?|bourbon|bour bon|marie|oreo|hide ?(and)? ?seek|monaco|krack ?jack|50 50|nutri ?choice|digestive|parle|britann?ia (treat|tiger|milk bikis|nice|little)|sunfeast|m[ac]c?t?i?vit\w+|jim jam|little hearts|bounce|fab|cremica|priyagold|malkist|creme sandwich\w*)\b"#),
         ("Bakery", "Cakes", #"\b(cakes?|brownies?|muffins?|swiss roll|winkies|kuppies|donuts?|pastr(y|ies)|kunafa|gobbles|truffle|love bite|waffle)\b"#),
         ("Bakery", "Bread", #"\b(bread|buns?|pav|lavas|kulcha|croissants?|bagels?|pizza base)\b"#),

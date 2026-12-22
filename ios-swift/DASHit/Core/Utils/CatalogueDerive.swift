@@ -79,9 +79,9 @@ enum CatalogueDerive {
         }
 
         // Keep configured order and include shelves missing from a partial remote list.
-        var seen = Set<String>()
+        var seenCategories = Set<String>()
         let filled = (shelves(remoteCategories) + shelves(ownCategories)).filter {
-            seen.insert(key($0.category.name)).inserted
+            seenCategories.insert(key($0.category.name)).inserted
         }
         derived.categories = filled.map { $0.category }
 
