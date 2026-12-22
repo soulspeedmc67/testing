@@ -86,10 +86,15 @@ enum CatalogueDerive {
         derived.categories = filled.map { $0.category }
 
         derived.categoryTiles = filled.map { entry in
-            CategoryTile(
+            var photos: [String] = []
+            for product in entry.products where hasPhoto(product) && !photos.contains(product.img) {
+                photos.append(product.img)
+                if photos.count == 5 { break }
+            }
+            return CategoryTile(
                 id: entry.category.id,
                 name: entry.category.name,
-                previewImages: entry.products.first(where: { hasPhoto($0) }).map { [$0.img] } ?? [],
+                previewImages: photos,
                 productCount: entry.products.count
             )
         }
@@ -116,7 +121,7 @@ enum CatalogueDerive {
         )
 
         derived.feedPhotos = (
-            derived.topCategoryTiles.flatMap(\.previewImages)
+            derived.topCategoryTiles.flatMap { $0.previewImages.prefix(3) }
                 + derived.rails.flatMap { $0.products.prefix(6).map(\.img) }
                 + derived.departments.flatMap { $0.tiles.compactMap(\.previewImages.first) }
         ).compactMap { URL(string: $0) }

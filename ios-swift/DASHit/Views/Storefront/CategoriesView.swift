@@ -133,21 +133,9 @@ struct CategoriesView: View {
             VStack(spacing: 6) {
                 Color.surfaceMuted
                     .frame(width: 52, height: 52)
-                    .overlay {
-                        CachedAsyncImage(url: tile.previewImages.first.flatMap { URL(string: $0) }) { phase in
-                            if let image = phase.image {
-                                image
-                                    .resizable()
-                                    .scaledToFit().padding(5)
-                            } else if phase.error == nil && tile.previewImages.first?.isEmpty == false {
-                                ShimmerView()
-                            } else {
-                                Color.surfaceMuted
-                            }
-                        }
-                    }
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(isSelected ? Color.brandOrange : Color.clear, lineWidth: 2))
+                    .overlay { CategoryPhotos(tile: tile) }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isSelected ? Color.brandOrange : Color.clear, lineWidth: 2))
                     .scaleEffect(isSelected ? 1.06 : 1)
                 Text(tile.name)
                     .font(.system(size: 11, weight: isSelected ? .bold : .medium))
