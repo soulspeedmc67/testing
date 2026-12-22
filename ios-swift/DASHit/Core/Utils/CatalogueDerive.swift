@@ -89,7 +89,7 @@ enum CatalogueDerive {
             var photos: [String] = []
             for product in entry.products where CleanPhotos.rank(product.img, in: cleanPhotos) == 0 && !photos.contains(product.img) {
                 photos.append(product.img)
-                if photos.count == 5 { break }
+                if photos.count == 8 { break }
             }
             return CategoryTile(
                 id: entry.category.id,
@@ -98,7 +98,9 @@ enum CatalogueDerive {
                 productCount: entry.products.count
             )
         }
-        derived.topCategoryTiles = Array(derived.categoryTiles.sorted { $0.productCount > $1.productCount }.prefix(6))
+        let ready = derived.categoryTiles.filter { $0.previewImages.count >= 4 }
+        let featured = ready.isEmpty ? derived.categoryTiles : ready
+        derived.topCategoryTiles = Array(featured.sorted { $0.productCount > $1.productCount }.prefix(6))
         derived.rails = filled.map { entry in
             ProductRail(id: entry.category.id, title: entry.category.name, products: Array(entry.products.prefix(12)))
         }
@@ -121,7 +123,7 @@ enum CatalogueDerive {
         )
 
         derived.feedPhotos = (
-            derived.topCategoryTiles.flatMap { $0.previewImages.prefix(3) }
+            derived.topCategoryTiles.flatMap { $0.previewImages.prefix(4) }
                 + derived.rails.flatMap { $0.products.prefix(6).map(\.img) }
                 + derived.departments.flatMap { $0.tiles.compactMap(\.previewImages.first) }
         ).compactMap { URL(string: $0) }

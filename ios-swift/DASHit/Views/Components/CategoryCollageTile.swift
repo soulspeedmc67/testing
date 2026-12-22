@@ -1,33 +1,33 @@
 import SwiftUI
 
-/// A single tap target with one large product and up to two smaller previews.
+/// A single tap target with up to four individually framed product photos.
 struct CategoryPhotos: View {
     let tile: CategoryTile
     @State private var failed = Set<String>()
 
     var body: some View {
-        let photos = Array(tile.previewImages.filter { !failed.contains($0) }.prefix(3))
+        let photos = Array(tile.previewImages.filter { !failed.contains($0) }.prefix(4))
         GeometryReader { box in
-            let width = box.size.width
-            let height = box.size.height
-            let lead = photos.count == 3 ? width * 0.56 : width * 0.5
-            if let first = photos.first {
-                HStack(spacing: 0) {
-                    photo(first)
-                        .frame(width: photos.count == 1 ? width : lead, height: height)
-                    if photos.count > 1 {
-                        VStack(spacing: 0) {
-                            ForEach(Array(photos.dropFirst()), id: \.self) { url in
-                                photo(url)
-                                    .frame(width: width - lead, height: height / CGFloat(photos.count - 1))
-                            }
-                        }
-                    }
-                }
-            } else {
+            let side = min(box.size.width, box.size.height)
+            let gap = side * 0.035
+            let cell = photos.count == 1 ? side : (side - gap) / 2
+            if photos.isEmpty {
                 Image(systemName: CategorySymbol.name(for: Category(id: tile.id, name: tile.name)))
                     .foregroundColor(.gray)
-                    .frame(width: width, height: height)
+                    .frame(width: side, height: side)
+            } else {
+                ForEach(Array(photos.enumerated()), id: \.element) { index, url in
+                    let centered = photos.count % 2 == 1 && index == photos.count - 1
+                    let x = centered ? side / 2 : cell / 2 + CGFloat(index % 2) * (cell + gap)
+                    let y = photos.count < 3 ? side / 2 : cell / 2 + CGFloat(index / 2) * (cell + gap)
+                    let shape = RoundedRectangle(cornerRadius: cell * 0.27, style: .continuous)
+                    photo(url)
+                        .frame(width: cell, height: cell)
+                        .background(Color.white)
+                        .clipShape(shape)
+                        .overlay(shape.strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                        .position(x: x, y: y)
+                }
             }
         }
         .background(Color.white)
