@@ -40,7 +40,7 @@ enum CatalogueDerive {
     }
 
     /// Group by category, then build the tiles, rails, departments and hints from the groups.
-    static func derive(products: [Product], remote remoteCategories: [Category]) -> CatalogueDerived {
+    static func derive(products: [Product], remote remoteCategories: [Category], cleanPhotos: Set<String>) -> CatalogueDerived {
         var derived = CatalogueDerived()
         var groups: [String: [Product]] = [:]
         var names: [String: String] = [:]
@@ -87,7 +87,7 @@ enum CatalogueDerive {
 
         derived.categoryTiles = filled.map { entry in
             var photos: [String] = []
-            for product in entry.products where hasPhoto(product) && !photos.contains(product.img) {
+            for product in entry.products where CleanPhotos.rank(product.img, in: cleanPhotos) == 0 && !photos.contains(product.img) {
                 photos.append(product.img)
                 if photos.count == 5 { break }
             }

@@ -145,12 +145,13 @@ final class CatalogueStore: ObservableObject {
         // and every list below is built from this order.
         let products = latestProducts.filter(\.isAvailable) + latestProducts.filter { !$0.isAvailable }
         let remote = latestRemote
+        let clean = cleanPhotos
         // Categories can arrive before products: keep the skeletons up until there are products.
         guard !products.isEmpty else { return }
         commitTask?.cancel()
         commitTask = Task { [weak self] in
             let derived = await Task.detached(priority: .userInitiated) {
-                CatalogueDerive.derive(products: products, remote: remote)
+                CatalogueDerive.derive(products: products, remote: remote, cleanPhotos: clean)
             }.value
             guard !Task.isCancelled, let self else { return }
             self.apply(derived, products: products, remote: remote)
