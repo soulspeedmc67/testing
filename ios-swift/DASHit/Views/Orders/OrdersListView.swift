@@ -99,7 +99,7 @@ struct OrdersListView: View {
             .background(Color.surface.ignoresSafeArea())
             .navigationTitle("Order again")
             .navigationBarTitleDisplayMode(.large)
-            .toolbarBackground(Color.surface, for: .navigationBar)
+            .toolbarBackground(SeasonStore.shared.selection == .classic ? Color.surface : Color.headerGlow, for: .navigationBar)
             .sheet(item: $detailOrder) { order in
                 OrderDetailSheet(order: order) {
                     detailOrder = nil

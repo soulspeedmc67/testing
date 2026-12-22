@@ -498,17 +498,36 @@ struct StorefrontHomeView: View {
     // MARK: - Shop by category
 
     private func sectionTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 20, weight: .heavy))
-            .foregroundColor(.textPrimary)
-            .padding(.horizontal, 16)
+        HStack(spacing: 8) {
+            let season = SeasonStore.shared.selection
+            if season != .classic {
+                Image(systemName: season.symbol)
+                    .font(.headline)
+                    .foregroundStyle(Color.brandAccent)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundColor(.textPrimary)
+        }
+        .padding(.horizontal, 16)
     }
 
-    /// Welcome banner with the brand's rider artwork: free delivery on orders
-    /// of ₹299 or more, and nothing else.
-    /// The welcome line: plain type straight on the page, no box, so the feed
-    /// flows on from the search bar and categories.
+    @ViewBuilder
     private var welcomeBanner: some View {
+        let season = SeasonStore.shared.selection
+        if let greeting = season.greeting {
+            SeasonalDeliveryBanner(
+                season: season,
+                greeting: greeting,
+                minutes: storeStatus.etaMinutes(for: deliveryQuote)
+            )
+        } else {
+            classicBanner
+        }
+    }
+
+    private var classicBanner: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Rectangle()
@@ -525,7 +544,7 @@ struct StorefrontHomeView: View {
                 .foregroundColor(.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
-            Text("Lowest delivery charge on orders above ₹299.")
+            Text("Lowest delivery charge from \(CurrencyFormatter.format(ShopRules.current.deliveryLowFrom)).")
                 .font(.system(size: 13))
                 .foregroundColor(.textMuted)
                 .padding(.top, 6)

@@ -58,6 +58,7 @@ struct ProfileView: View {
                     CartRemindersSetting()
 
                     AppearanceSetting()
+                    SeasonalSettings()
 
                     if auth.isAuthenticated {
                         signOutAndDelete

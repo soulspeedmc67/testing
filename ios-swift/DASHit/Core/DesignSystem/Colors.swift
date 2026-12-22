@@ -8,27 +8,24 @@ import UIKit
 /// Appearance setting (Light / Dark / Automatic) without views branching on it.
 extension Color {
     // MARK: Brand
-    /// Brand orange fill for primary actions.
-    static let brandOrange = Color(hex: 0xFF5B00)
-    /// Orange for text and icons; lightened on dark so it clears 4.5:1.
-    static let brandAccent = Color.adaptive(light: 0xFF5B00, dark: 0xFF6A1A)
+    // Read inside the view body so Observation refreshes mounted tabs in place.
+    private static var palette: SeasonalPalette { SeasonStore.shared.selection.palette }
+    static var brandOrange: Color { palette.action }
+    static var brandAccent: Color { palette.accent }
     /// Secondary brand colour.
     static let midnight = Color(hex: 0x061838)
 
     // MARK: Surfaces, loudest last
     static let surfaceSunken = Color.adaptive(light: 0xECEEF2, dark: 0x050507)
     /// The page ground.
-    static let surface = Color.adaptive(light: 0xF5F6F8, dark: 0x0B0B0E)
+    static var surface: Color { palette.page }
     /// Cards and rows on the page.
     static let surfaceRaised = Color.adaptive(light: 0xFFFFFF, dark: 0x151519)
     /// Bottom sheets, overlays and floating chrome.
     static let surfaceOverlay = Color.adaptive(light: 0xFFFFFF, dark: 0x1B1B21)
     /// Chips, steppers, image wells and quiet fills.
     static let surfaceMuted = Color.adaptive(light: 0xF0F2F5, dark: 0x222228)
-    /// Top of the home header's warm backdrop: the web header's peach in light,
-    /// a warm amber-gold glow in dark (as on Android; the earlier near-black
-    /// ember read as dull). Fades into `surface`.
-    static let headerGlow = Color.adaptive(light: 0xFFE3CC, dark: 0x6E4708)
+    static var headerGlow: Color { palette.glow }
     /// The live order card is the web tracker's plain black panel in both themes.
     static let trackerCard = Color(hex: 0x16171B)
 

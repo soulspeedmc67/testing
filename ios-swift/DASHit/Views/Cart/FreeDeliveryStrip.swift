@@ -26,6 +26,11 @@ struct FreeDeliveryStrip: View {
     }
 
     private var content: some View {
+        let season = SeasonStore.shared.selection
+        return contentBody(season)
+    }
+
+    private func contentBody(_ season: Season) -> some View {
         ZStack(alignment: .leading) {
             if isUnlocked {
                 HStack(spacing: 8) {
@@ -40,9 +45,9 @@ struct FreeDeliveryStrip: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Image(systemName: "box.truck")
+                        Image(systemName: season == .classic ? "box.truck" : season.symbol)
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(.brandOrange)
+                            .foregroundColor(.brandAccent)
                         (Text("Add ").foregroundColor(.textSecondary)
                             + Text(CurrencyFormatter.format(max(1, nextStep - bill.subtotal)))
                                 .fontWeight(.bold)
@@ -56,7 +61,9 @@ struct FreeDeliveryStrip: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.surfaceMuted)
                             Capsule()
-                                .fill(Color.brandOrange)
+                                .fill(season == .classic
+                                    ? AnyShapeStyle(Color.brandOrange)
+                                    : AnyShapeStyle(season.palette.ribbon))
                                 .frame(width: geo.size.width * progress)
                         }
                     }
@@ -75,7 +82,7 @@ struct FreeDeliveryStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // Keeps the swap between states inside the card's corners.
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .dashitCard(cornerRadius: 14)
+        .dashitCard(cornerRadius: 14, fill: season == .classic ? .surfaceRaised : .headerGlow)
         .animation(reduceMotion ? nil : .dashitSpring, value: bill.subtotal)
         .animation(reduceMotion ? nil : .dashitSpring, value: isUnlocked)
         .accessibilityElement(children: .combine)

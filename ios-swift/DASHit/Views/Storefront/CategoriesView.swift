@@ -62,10 +62,12 @@ struct CategoriesView: View {
                     .font(.system(size: 24, weight: .black))
                     .foregroundColor(.textPrimary)
                 Spacer()
+                SeasonalOrnaments()
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 10)
+            .background(SeasonStore.shared.selection == .classic ? Color.clear : Color.headerGlow)
 
             Rectangle()
                 .fill(Color.hairline)

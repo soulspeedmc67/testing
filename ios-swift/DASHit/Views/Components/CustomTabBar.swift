@@ -24,7 +24,7 @@ enum TabItem: String, CaseIterable {
 
 /// Floating bottom navigation after the Blinkit reference: a frosted capsule
 /// lifted off the screen edge, thin-line symbols, and for the active tab a
-/// filled orange symbol that bounces while a soft highlight glides over to it.
+/// filled symbol that bounces while a highlight glides over to it.
 struct CustomTabBar: View {
     @Binding var selectedTab: TabItem
 
@@ -70,6 +70,8 @@ struct CustomTabBar: View {
 
     private func tabButton(_ tab: TabItem) -> some View {
         let isSelected = tab == selectedTab
+        let season = SeasonStore.shared.selection
+        let foreground: Color = season == .classic ? .brandAccent : .white
 
         return Button {
             guard !isSelected else { return }
@@ -86,13 +88,15 @@ struct CustomTabBar: View {
                     .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
                     .lineLimit(1)
             }
-            .foregroundColor(isSelected ? .brandAccent : .textSecondary)
+            .foregroundColor(isSelected ? foreground : .textSecondary)
             .frame(maxWidth: .infinity)
             .frame(maxHeight: .infinity)
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(Color.brandOrange.opacity(0.13))
+                        .fill(season == .classic
+                            ? AnyShapeStyle(Color.brandOrange.opacity(0.13))
+                            : AnyShapeStyle(season.palette.ribbon))
                         .matchedGeometryEffect(id: "tab-selection", in: selectionNamespace)
                 }
             }
