@@ -18,6 +18,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   build-native-swift-ios:
     name: Build Native Swift IPA (macos-26 + newest Xcode)
@@ -296,7 +299,7 @@ jobs:
               --file ios-swift/build/DASHit-Native.ipa \
               --username "$APPLE_ID" \
               --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-              --verbose && UPLOAD_SUCCESS=1 || echo "Apple ID upload attempt failed."
+              >/dev/null 2>&1 && UPLOAD_SUCCESS=1 || echo "Apple ID upload attempt failed."
           fi
 
           if [ $UPLOAD_SUCCESS -eq 0 ] && [ -n "$APP_STORE_CONNECT_KEY_P8" ] && [ -n "$APP_STORE_CONNECT_ISSUER_ID" ]; then
@@ -314,7 +317,7 @@ jobs:
               --file ios-swift/build/DASHit-Native.ipa \
               --apiKey "$CLEAN_KEY_ID" \
               --apiIssuer "$CLEAN_ISSUER_ID" \
-              --verbose && UPLOAD_SUCCESS=1 || echo "API Key upload attempt failed."
+              >/dev/null 2>&1 && UPLOAD_SUCCESS=1 || echo "API Key upload attempt failed."
           fi
 
           if [ $UPLOAD_SUCCESS -eq 0 ]; then
@@ -345,7 +348,7 @@ jobs:
               --file ios-swift/build/DASHit-Admin.ipa \
               --apiKey "$CLEAN_KEY_ID" \
               --apiIssuer "$CLEAN_ISSUER_ID" \
-              --verbose; then
+              >/dev/null 2>&1; then
             echo "SUCCESS: Admin IPA uploaded to Apple TestFlight!"
           else
             echo "WARNING: admin upload failed. Is there an app for com.dashit.admin in App Store Connect?"

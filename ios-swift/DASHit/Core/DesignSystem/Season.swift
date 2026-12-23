@@ -8,6 +8,8 @@ final class SeasonStore {
     private(set) var selection: Season = .classic
     @ObservationIgnored private var listener: ListenerRegistration?
 
+    @ObservationIgnored private var boundary: Task<Void, Never>?
+
     private init() {}
 
     @MainActor
@@ -17,8 +19,21 @@ final class SeasonStore {
             .addSnapshotListener { [weak self] snapshot, error in
                 guard error == nil, let snapshot, !snapshot.metadata.hasPendingWrites else { return }
                 let value = snapshot.data()?["active"] as? String ?? ""
+                let start = snapshot.data()?["startsAt"] as? Int64 ?? 0
+                let end = snapshot.data()?["endsAt"] as? Int64 ?? 0
+                let scheduled = snapshot.data()?["scheduled"] as? String
                 Task { @MainActor in
-                    self?.selection = Season(rawValue: value) ?? .classic
+                    self?.boundary?.cancel()
+                    self?.boundary = Task { @MainActor [weak self] in
+                        while !Task.isCancelled {
+                            let now = Int64(Date().timeIntervalSince1970 * 1000)
+                            let current = start <= now && now < end ? scheduled ?? value : value
+                            self?.selection = Season(rawValue: current) ?? .classic
+                            guard start < end, now < end else { return }
+                            let delay = min(60_000, (now < start ? start : end) - now)
+                            try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+                        }
+                    }
                 }
             }
     }
