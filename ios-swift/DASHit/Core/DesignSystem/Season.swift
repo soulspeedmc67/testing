@@ -27,7 +27,7 @@ final class SeasonStore {
                     self?.boundary = Task { @MainActor [weak self] in
                         while !Task.isCancelled {
                             let now = Int64(Date().timeIntervalSince1970 * 1000)
-                            let current = start <= now && now < end ? scheduled ?? value : value
+                            let current = SeasonSchedule.current(active: value, scheduled: scheduled, start: start, end: end, now: now)
                             self?.selection = Season(rawValue: current) ?? .classic
                             guard start < end, now < end else { return }
                             let delay = min(60_000, (now < start ? start : end) - now)

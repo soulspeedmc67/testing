@@ -25,7 +25,7 @@ jobs:
   build-native-swift-ios:
     name: Build Native Swift IPA (macos-26 + newest Xcode)
     if: ${{ !inputs.screenshots_only }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     # The TestFlight steps' `if` reads these: a step's own env isn't set yet when its condition is decided,
     # so with the secrets only on the steps both uploads were always skipped.
     env:
@@ -51,6 +51,19 @@ jobs:
             fi
           done
           xcodebuild -version
+
+      - name: Test seasonal boundaries before signing
+        run: |
+          cp ios-swift/DASHit/Core/DesignSystem/SeasonSchedule.swift "$RUNNER_TEMP/checkSeason.swift"
+          cat >> "$RUNNER_TEMP/checkSeason.swift" <<'SWIFT'
+          for theme in ["Christmas", "Eid"] {
+              let values = [Int64(9), 10, 19, 20].map {
+                  SeasonSchedule.current(active: "Classic", scheduled: theme, start: 10, end: 20, now: $0)
+              }
+              precondition(values == ["Classic", theme, theme, "Classic"])
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/checkSeason.swift"
 
       - name: Install XcodeGen
         run: brew install xcodegen
