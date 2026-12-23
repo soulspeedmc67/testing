@@ -211,8 +211,15 @@ final class FirestoreService {
         let config = try await db.collection("config").document("checkout").getDocument()
         guard config.data()?["requireQuote"] as? Bool == true else { return }
         let keys: Set<String> = ["orderId", "items", "location", "subtotal", "deliveryFee", "handlingFee", "discount", "walletUsed", "couponCode", "total"]
-        let payload = orderPayload(order, customer: customer, distanceKm: distanceKm)
-        try await OnlinePayment.shared.confirmQuote(payload.filter { keys.contains($0.key) })
+        var payload = orderPayload(order, customer: customer, distanceKm: distanceKm).filter { keys.contains($0.key) }
+        if order.walletUsed > 0 {
+            if let previous = order.replacesOrderId { payload["replacesOrderId"] = previous }
+            else {
+                await WalletStore.shared.ensureDeviceClaim(uid: order.userId)
+                payload["deviceId"] = WalletStore.deviceId
+            }
+        }
+        try await OnlinePayment.shared.confirmQuote(payload)
     }
 
     private func orderPayload(_ order: Order, customer: UserProfile, distanceKm: Double?, payment: PaymentReceipt? = nil) -> [String: Any] {
@@ -348,11 +355,14 @@ final class FirestoreService {
             await WalletStore.shared.ensureDeviceClaim(uid: order.userId)
             let batch = db.batch()
             batch.setData(document, forDocument: ref)
+            var debit: [String: Any] = [
+                "used": FieldValue.increment(Int64(order.walletUsed)),
+                "updatedAt": FieldValue.serverTimestamp()
+            ]
+            let config = try await db.collection("config").document("checkout").getDocument()
+            if config.data()?["requireQuote"] as? Bool == true { debit["lastSpendOrder"] = order.id }
             batch.setData(
-                [
-                    "used": FieldValue.increment(Int64(order.walletUsed)),
-                    "updatedAt": FieldValue.serverTimestamp()
-                ],
+                debit,
                 forDocument: db.collection("wallets").document(order.userId),
                 merge: true
             )
