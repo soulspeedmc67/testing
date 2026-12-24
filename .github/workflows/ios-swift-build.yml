@@ -260,7 +260,7 @@ jobs:
           }
 
           sign_and_package "DASHit.xcarchive" "DASHit" "DASHit-Native.ipa" "$RUNNER_TEMP/build_pp.mobileprovision"
-          if [ "$GITHUB_REF_NAME" = "codex/both-testflight" ]; then
+          if [ "$GITHUB_REF_NAME" = "release/compatible-ios" ]; then
             test -f "$RUNNER_TEMP/widget_pp.mobileprovision"
             test -d Payload/DASHit.app/PlugIns
             for icon in AppIconChristmas AppIconEid; do

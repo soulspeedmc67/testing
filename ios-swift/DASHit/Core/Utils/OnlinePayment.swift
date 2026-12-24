@@ -231,14 +231,6 @@ final class OnlinePayment: NSObject {
 
     // MARK: - Server
 
-    private struct Quote: Decodable { let ok: Bool }
-
-    func confirmQuote(_ payload: [String: Any]) async throws {
-        let token = try await AuthService.shared.idToken()
-        let response: Quote = try await post("quote.php", body: ["id_token": token, "order": payload])
-        guard response.ok else { throw OnlinePaymentError.failed("Please refresh your cart.") }
-    }
-
     private func post<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
         var request = URLRequest(url: Self.server.appendingPathComponent(path))
         request.httpMethod = "POST"

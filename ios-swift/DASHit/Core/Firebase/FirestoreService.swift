@@ -207,21 +207,6 @@ final class FirestoreService {
     /// order whose status is "Placed", whose createdAt is the server clock and
     /// whose driverId is null; anything else is rejected, so this mirrors
     /// `createOrder` in `src/lib/db.js` field for field.
-    func confirmQuote(_ order: Order, customer: UserProfile, distanceKm: Double?) async throws {
-        let config = try await db.collection("config").document("checkout").getDocument()
-        guard config.data()?["requireQuote"] as? Bool == true else { return }
-        let keys: Set<String> = ["orderId", "items", "location", "subtotal", "deliveryFee", "handlingFee", "discount", "walletUsed", "couponCode", "total"]
-        var payload = orderPayload(order, customer: customer, distanceKm: distanceKm).filter { keys.contains($0.key) }
-        if order.walletUsed > 0 {
-            if let previous = order.replacesOrderId { payload["replacesOrderId"] = previous }
-            else {
-                await WalletStore.shared.ensureDeviceClaim(uid: order.userId)
-                payload["deviceId"] = WalletStore.deviceId
-            }
-        }
-        try await OnlinePayment.shared.confirmQuote(payload)
-    }
-
     private func orderPayload(_ order: Order, customer: UserProfile, distanceKm: Double?, payment: PaymentReceipt? = nil) -> [String: Any] {
         let placedAt = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: order.createdAt))
         let dateLabel = Date(timeIntervalSince1970: order.createdAt)
@@ -346,7 +331,6 @@ final class FirestoreService {
     /// order only with the matching wallet change, so the credit can't be
     /// spent twice.
     func createOrder(_ order: Order, customer: UserProfile, distanceKm: Double?, payment: PaymentReceipt? = nil) async throws {
-        if payment == nil { try await confirmQuote(order, customer: customer, distanceKm: distanceKm) }
         var document = orderPayload(order, customer: customer, distanceKm: distanceKm, payment: payment)
         let ref = db.collection("orders").document(order.id)
         if order.walletUsed > 0 && order.replacesOrderId == nil {
@@ -355,14 +339,11 @@ final class FirestoreService {
             await WalletStore.shared.ensureDeviceClaim(uid: order.userId)
             let batch = db.batch()
             batch.setData(document, forDocument: ref)
-            var debit: [String: Any] = [
-                "used": FieldValue.increment(Int64(order.walletUsed)),
-                "updatedAt": FieldValue.serverTimestamp()
-            ]
-            let config = try await db.collection("config").document("checkout").getDocument()
-            if config.data()?["requireQuote"] as? Bool == true { debit["lastSpendOrder"] = order.id }
             batch.setData(
-                debit,
+                [
+                    "used": FieldValue.increment(Int64(order.walletUsed)),
+                    "updatedAt": FieldValue.serverTimestamp()
+                ],
                 forDocument: db.collection("wallets").document(order.userId),
                 merge: true
             )
@@ -377,7 +358,6 @@ final class FirestoreService {
     /// items), written together with that cancel: `firestore.rules` only accept
     /// a replacement that carries the original's wallet amount beside it.
     func replaceOrder(_ replacement: Order, replacing original: Order, customer: UserProfile, distanceKm: Double?) async throws {
-        try await confirmQuote(replacement, customer: customer, distanceKm: distanceKm)
         let document = orderPayload(replacement, customer: customer, distanceKm: distanceKm)
         let batch = db.batch()
         batch.setData(document, forDocument: db.collection("orders").document(replacement.id))

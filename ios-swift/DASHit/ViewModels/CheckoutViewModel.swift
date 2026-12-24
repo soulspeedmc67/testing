@@ -206,7 +206,6 @@ final class CheckoutViewModel: ObservableObject {
         defer { PaymentRecovery.shared.release(code) }
         if paysOnline {
             do {
-                try await FirestoreService.shared.confirmQuote(order, customer: user, distanceKm: quote.distanceKm)
                 receipt = try await OnlinePayment.shared.pay(
                     orderCode: code,
                     amountRupees: totalToPay,
