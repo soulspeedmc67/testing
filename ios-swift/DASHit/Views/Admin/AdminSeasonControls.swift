@@ -98,15 +98,36 @@ private struct SeasonalAnnouncementEditor: View {
     private let holidays = ["Christmas", "Eid"]
     private var ref: DocumentReference { Firestore.firestore().collection("config").document("seasonAnnouncements") }
 
+    private var isVisibleBinding: Binding<Bool> {
+        Binding(
+            get: { visible[holiday, default: true] },
+            set: { visible[holiday] = $0 }
+        )
+    }
+
+    private var titleBinding: Binding<String> {
+        Binding(
+            get: { titles[holiday, default: ""] },
+            set: { titles[holiday] = $0 }
+        )
+    }
+
+    private var messageBinding: Binding<String> {
+        Binding(
+            get: { messages[holiday, default: ""] },
+            set: { messages[holiday] = $0 }
+        )
+    }
+
     var body: some View {
         Section {
             if ready {
                 Picker("Holiday", selection: $holiday) {
                     ForEach(holidays, id: \.self) { Text($0).tag($0) }
                 }.pickerStyle(.segmented)
-                Toggle("Show announcement", isOn: $visible[holiday, default: true])
-                TextField("Heading", text: $titles[holiday, default: ""])
-                TextField("Message", text: $messages[holiday, default: ""], axis: .vertical)
+                Toggle("Show announcement", isOn: isVisibleBinding)
+                TextField("Heading", text: titleBinding)
+                TextField("Message", text: messageBinding, axis: .vertical)
                     .lineLimit(2...5)
                 let valid = titles[holiday, default: ""].utf16.count <= 40 && messages[holiday, default: ""].utf16.count <= 100
                 if !valid { Text("Use up to 40 characters for the heading and 100 for the message.").foregroundStyle(.red) }
@@ -119,7 +140,7 @@ private struct SeasonalAnnouncementEditor: View {
         } header: { Text("Seasonal announcement") }
         footer: { Text("Leave fields blank for default wording. Use {amount} in the message for the current delivery threshold. Hiding the box keeps your text and leaves fees unchanged.") }
         .disabled(saving)
-        .onChange(of: holiday) { _ in status = "" }
+        .onChange(of: holiday) { status = "" }
         .task { await load() }
     }
 
