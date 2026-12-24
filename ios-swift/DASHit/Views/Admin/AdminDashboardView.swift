@@ -2343,6 +2343,7 @@ struct StoreControlSheetView: View {
     var body: some View {
         OptionalNavigationStack(enabled: !isEmbedded) {
             Form {
+                AdminSeasonControls()
                 Section {
                     Toggle(isOn: $isOpen) {
                         Text("Take orders now")

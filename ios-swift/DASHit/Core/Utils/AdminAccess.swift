@@ -44,10 +44,14 @@ public struct AdminAccess: Equatable {
         "mWN8b37A5FXMHnUaSf6SbTLiDej1", "06RRC5cz6JUIJPyoP5LUPNLFbeB3",
     ]
 
+    static func ownsShop(_ user: User) -> Bool {
+        ownerUids.contains(user.uid) || (user.isEmailVerified && ownerEmails.contains(user.email?.lowercased() ?? ""))
+    }
+
     /// What `user` may do in the admin, or nil when they're not on the team
     /// (or the owner switched them off).
     public static func load(for user: User) async -> AdminAccess? {
-        if ownerUids.contains(user.uid) || ownerEmails.contains(user.email?.lowercased() ?? "") {
+        if ownsShop(user) {
             return .full
         }
         guard let snapshot = try? await Firestore.firestore().collection("staff").document(user.uid).getDocument(),

@@ -9,7 +9,7 @@ struct SeasonalSettings: View {
     @State private var failed = false
 
     var body: some View {
-        let active = SeasonStore.shared.selection
+        let active = SeasonStore.shared.icon
         if UIApplication.shared.supportsAlternateIcons && (active != .classic || current != nil) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Home Screen icon").font(.headline)
@@ -32,7 +32,7 @@ struct SeasonalSettings: View {
 
     private func iconButton(_ season: Season, label: String) -> some View {
         Button {
-            guard !changing, season == .classic || season == SeasonStore.shared.selection else { return }
+            guard !changing, season == .classic || season == SeasonStore.shared.icon else { return }
             changing = true
             Task { @MainActor in
                 defer { changing = false }
