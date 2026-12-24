@@ -32,16 +32,16 @@ jobs:
             return (await res.json()).data
           }
           ;(async()=>{
-            const [app]=await get('apps?filter[bundleId]=com.dashit.app')
-            const builds=await get('builds?filter[app]='+app.id+'&filter[version]=494')
-            console.log('Build matches',builds.length)
-            for(const build of builds){
-              const {processingState,expired,expirationDate}=build.attributes
-              console.log('Processing',processingState,expired,expirationDate)
-              const detail=await get('builds/'+build.id+'/buildBetaDetail')
-              console.log('Beta states',detail.attributes.internalBuildState,detail.attributes.externalBuildState)
-              const groups=await get('builds/'+build.id+'/betaGroups')
-              console.log('Internal groups',groups.filter(g=>g.attributes.isInternalGroup).length)
+            for(const bundle of ['com.dashit.app','com.dashit.admin']){
+              const [app]=await get('apps?filter[bundleId]='+bundle)
+              if(!app){ console.log('Not found',bundle);continue }
+              const builds=await get('builds?filter[app]='+app.id+'&sort=-uploadedDate&limit=2')
+              for(const build of builds){
+                const v=await get('builds/'+build.id+'/preReleaseVersion')
+                const detail=await get('builds/'+build.id+'/buildBetaDetail')
+                console.log('Result:',bundle,v.attributes.version,build.attributes.version,build.attributes.processingState,detail.attributes.internalBuildState)
+              }
             }
           })().catch(e=>{console.error(e.message);process.exitCode=1})
           JS
+
