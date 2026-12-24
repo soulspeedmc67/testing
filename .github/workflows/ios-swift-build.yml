@@ -35,7 +35,7 @@ jobs:
             for(const bundle of ['com.dashit.app','com.dashit.admin']){
               const [app]=await get('apps?filter[bundleId]='+bundle)
               if(!app){ console.log('Not found',bundle);continue }
-              const builds=await get('builds?filter[app]='+app.id+'&sort=-uploadedDate&limit=2')
+              const versions=await get('apps/'+app.id+'/appStoreVersions?limit=4');for(const v of versions)console.log('Store:',bundle,v.attributes.versionString,v.attributes.appStoreState,v.attributes.releaseType);const builds=await get('builds?filter[app]='+app.id+'&sort=-uploadedDate&limit=2')
               for(const build of builds){
                 const v=await get('builds/'+build.id+'/preReleaseVersion')
                 const detail=await get('builds/'+build.id+'/buildBetaDetail')
