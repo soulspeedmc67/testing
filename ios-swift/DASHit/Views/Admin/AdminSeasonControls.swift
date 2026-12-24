@@ -51,6 +51,7 @@ struct AdminSeasonControls: View {
             }
             .disabled(saving)
             .task(id: user.uid) { await load() }
+            SeasonalAnnouncementEditor().id(user.uid)
         }
     }
 
@@ -83,5 +84,71 @@ struct AdminSeasonControls: View {
             hasSchedule = false
             message = "Published " + theme.rawValue + " with the " + (icon == "Follow" ? theme.rawValue : icon) + " icon."
         } catch { message = "Couldn’t publish. Check your connection and owner access." }
+    }
+}
+
+private struct SeasonalAnnouncementEditor: View {
+    @State private var holiday = "Christmas"
+    @State private var titles: [String: String] = [:]
+    @State private var messages: [String: String] = [:]
+    @State private var visible: [String: Bool] = [:]
+    @State private var ready = false
+    @State private var saving = false
+    @State private var status = ""
+    private let holidays = ["Christmas", "Eid"]
+    private var ref: DocumentReference { Firestore.firestore().collection("config").document("seasonAnnouncements") }
+
+    var body: some View {
+        Section {
+            if ready {
+                Picker("Holiday", selection: $holiday) {
+                    ForEach(holidays, id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.segmented)
+                Toggle("Show announcement", isOn: $visible[holiday, default: true])
+                TextField("Heading", text: $titles[holiday, default: ""])
+                TextField("Message", text: $messages[holiday, default: ""], axis: .vertical)
+                    .lineLimit(2...5)
+                let valid = titles[holiday, default: ""].utf16.count <= 40 && messages[holiday, default: ""].utf16.count <= 100
+                if !valid { Text("Use up to 40 characters for the heading and 100 for the message.").foregroundStyle(.red) }
+                Button(saving ? "Saving…" : "Save " + holiday + " announcement") {
+                    Task { await save() }
+                }.disabled(!valid)
+            } else if status.isEmpty { ProgressView() }
+            else { Button("Retry") { Task { await load() } } }
+            if !status.isEmpty { Text(status).font(.footnote) }
+        } header: { Text("Seasonal announcement") }
+        footer: { Text("Leave fields blank for default wording. Use {amount} in the message for the current delivery threshold. Hiding the box keeps your text and leaves fees unchanged.") }
+        .disabled(saving)
+        .onChange(of: holiday) { _ in status = "" }
+        .task { await load() }
+    }
+
+    @MainActor private func load() async {
+        status = ""
+        do {
+            let snapshot = try await ref.getDocument(source: .server)
+            let data = snapshot.data() ?? [:]
+            for name in holidays {
+                titles[name] = data[name + "Title"] as? String ?? ""
+                messages[name] = data[name] as? String ?? ""
+                visible[name] = data[name + "Hidden"] as? Bool != true
+            }
+            ready = true
+        } catch { status = "Couldn’t load announcements." }
+    }
+
+    @MainActor private func save() async {
+        guard !saving, let user = Auth.auth().currentUser, AdminAccess.ownsShop(user) else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            let fields: [String: Any] = [
+                holiday: messages[holiday, default: ""].trimmingCharacters(in: .whitespacesAndNewlines),
+                holiday + "Title": titles[holiday, default: ""].trimmingCharacters(in: .whitespacesAndNewlines),
+                holiday + "Hidden": !visible[holiday, default: true]
+            ]
+            try await ref.setData(fields, merge: true)
+            status = holiday + " announcement saved."
+        } catch { status = "Couldn’t save. Check your connection and owner access." }
     }
 }

@@ -17,7 +17,8 @@ struct SeasonalDeliveryBanner: View {
                 .font(.system(.title2, design: .serif, weight: .bold))
                 .foregroundStyle(gold)
                 .padding(.bottom, 5)
-            Text("Lowest delivery charge on orders \(threshold)+")
+            let custom = SeasonStore.shared.announcements[season.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            Text(custom.isEmpty ? "Lowest delivery charge on orders \(threshold)+" : custom.replacingOccurrences(of: "{amount}", with: threshold))
                 .font(.headline)
                 .foregroundStyle(.white)
             Text(minutes.map { "Groceries at your door in \($0) minutes" } ?? "Delivery time confirmed by the store")

@@ -517,11 +517,14 @@ struct StorefrontHomeView: View {
     private var welcomeBanner: some View {
         let season = SeasonStore.shared.selection
         if let greeting = season.greeting {
-            SeasonalDeliveryBanner(
-                season: season,
-                greeting: greeting,
-                minutes: storeStatus.etaMinutes(for: deliveryQuote)
-            )
+            if !SeasonStore.shared.hiddenBanners.contains(season.rawValue) {
+                let title = SeasonStore.shared.announcements[season.rawValue + "Title"] ?? ""
+                SeasonalDeliveryBanner(
+                    season: season,
+                    greeting: title.isEmpty ? greeting : title,
+                    minutes: storeStatus.etaMinutes(for: deliveryQuote)
+                )
+            }
         } else {
             classicBanner
         }

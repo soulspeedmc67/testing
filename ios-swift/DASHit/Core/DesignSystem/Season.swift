@@ -5,6 +5,9 @@ import FirebaseFirestore
 @Observable
 final class SeasonStore {
     static let shared = SeasonStore()
+    private(set) var hiddenBanners: Set<String> = []
+    private(set) var announcements: [String: String] = [:]
+    @ObservationIgnored private var announcementListener: ListenerRegistration?
     private(set) var selection: Season = .classic
     private(set) var icon: Season = .classic
     @ObservationIgnored private var listener: ListenerRegistration?
@@ -16,6 +19,17 @@ final class SeasonStore {
     @MainActor
     func start() {
         guard listener == nil else { return }
+        announcementListener = Firestore.firestore().collection("config").document("seasonAnnouncements")
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard error == nil, let snapshot else { return }
+                let data = snapshot.data() ?? [:]
+                let values = data.compactMapValues { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                let hidden = Set(["Christmas", "Eid"].filter { data[$0 + "Hidden"] as? Bool == true })
+                Task { @MainActor in
+                    self?.announcements = values
+                    self?.hiddenBanners = hidden
+                }
+            }
         listener = Firestore.firestore().collection("config").document("season")
             .addSnapshotListener { [weak self] snapshot, error in
                 guard error == nil, let snapshot, !snapshot.metadata.hasPendingWrites else { return }
