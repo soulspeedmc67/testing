@@ -183,7 +183,7 @@ jobs:
             ENABLE_USER_SCRIPT_SANDBOXING=NO \
             "${SHOP_FLAGS[@]}"
 
-          if [ "$GITHUB_REF_NAME" = "codex/seasonal-testflight" ]; then exit 0; fi
+          test -f "$RUNNER_TEMP/admin_pp.mobileprovision"
           echo "=== Building DASHit Admin Console App Archive ==="
           xcodebuild archive \
             -project DASHit.xcodeproj \
@@ -260,7 +260,7 @@ jobs:
           }
 
           sign_and_package "DASHit.xcarchive" "DASHit" "DASHit-Native.ipa" "$RUNNER_TEMP/build_pp.mobileprovision"
-          if [ "$GITHUB_REF_NAME" = "codex/seasonal-testflight" ]; then
+          if [ "$GITHUB_REF_NAME" = "codex/both-testflight" ]; then
             test -f "$RUNNER_TEMP/widget_pp.mobileprovision"
             test -d Payload/DASHit.app/PlugIns
             for icon in AppIconChristmas AppIconEid; do
@@ -268,12 +268,12 @@ jobs:
             done
             codesign --verify --deep --strict Payload/DASHit.app
             echo "Verified DASHit shop build $BUILD_VER and both seasonal icons"
-            exit 0
           fi
           sign_and_package "DASHitAdmin.xcarchive" "DASHitAdmin" "DASHit-Admin.ipa" "$RUNNER_TEMP/admin_pp.mobileprovision"
+          codesign --verify --deep --strict Payload/DASHitAdmin.app
 
       - name: Upload Native iOS IPA Artifact
-        if: always() && github.ref_name != 'codex/seasonal-testflight'
+        if: false
         # A full artifact store must not stop the TestFlight upload below.
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -283,7 +283,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Native Admin IPA Artifact
-        if: always() && github.ref_name != 'codex/seasonal-testflight'
+        if: false
         # A full artifact store must not stop the TestFlight upload below.
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -364,7 +364,8 @@ jobs:
               >/dev/null 2>&1; then
             echo "SUCCESS: Admin IPA uploaded to Apple TestFlight!"
           else
-            echo "WARNING: admin upload failed. Is there an app for com.dashit.admin in App Store Connect?"
+            echo "::error::Admin TestFlight upload failed"
+            exit 1
           fi
 
   # Run with screenshots_only = true: Debug builds of both apps in the iPad and

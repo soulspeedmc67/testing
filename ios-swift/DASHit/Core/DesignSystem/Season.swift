@@ -5,7 +5,11 @@ import FirebaseFirestore
 @Observable
 final class SeasonStore {
     static let shared = SeasonStore()
-    private(set) var selection: Season = .classic
+    private var liveTheme: Season = .classic
+    private var liveIcon: Season = .classic
+    var preview: (theme: Season, icon: Season)?
+    var selection: Season { preview?.theme ?? liveTheme }
+    var icon: Season { preview?.icon ?? liveIcon }
     @ObservationIgnored private var listener: ListenerRegistration?
 
     @ObservationIgnored private var boundary: Task<Void, Never>?
@@ -19,6 +23,7 @@ final class SeasonStore {
             .addSnapshotListener { [weak self] snapshot, error in
                 guard error == nil, let snapshot, !snapshot.metadata.hasPendingWrites else { return }
                 let value = snapshot.data()?["active"] as? String ?? ""
+                let icon = Season(rawValue: snapshot.data()?["icon"] as? String ?? "")
                 let start = snapshot.data()?["startsAt"] as? Int64 ?? 0
                 let end = snapshot.data()?["endsAt"] as? Int64 ?? 0
                 let scheduled = snapshot.data()?["scheduled"] as? String
@@ -28,7 +33,8 @@ final class SeasonStore {
                         while !Task.isCancelled {
                             let now = Int64(Date().timeIntervalSince1970 * 1000)
                             let current = SeasonSchedule.current(active: value, scheduled: scheduled, start: start, end: end, now: now)
-                            self?.selection = Season(rawValue: current) ?? .classic
+                            self?.liveTheme = Season(rawValue: current) ?? .classic
+                            self?.liveIcon = icon ?? self?.liveTheme ?? .classic
                             guard start < end, now < end else { return }
                             let delay = min(60_000, (now < start ? start : end) - now)
                             try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)

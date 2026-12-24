@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import FirebaseAuth
 
 /// The shop chooses the storefront. Only the device owner can opt into
 /// the matching Home Screen icon or restore the original icon.
@@ -9,7 +10,25 @@ struct SeasonalSettings: View {
     @State private var failed = false
 
     var body: some View {
-        let active = SeasonStore.shared.selection
+        let store = SeasonStore.shared
+        let active = store.icon
+        if let user = Auth.auth().currentUser, AdminAccess.ownsShop(user) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("TestFlight appearance").font(.headline)
+                Text("Copy a preview from Shop Settings in DASHit Admin.").font(.footnote)
+                PasteButton(payloadType: String.self) { values in
+                    let fields = values.first?.components(separatedBy: "|") ?? []
+                    guard fields.count == 3, fields[0] == "DASHitPreview",
+                          let theme = Season(rawValue: fields[1]),
+                          let icon = Season(rawValue: fields[2] == "Follow" ? fields[1] : fields[2]) else { return }
+                    store.preview = (theme, icon)
+                }
+                if let preview = store.preview {
+                    Text(preview.theme.rawValue + " theme · " + preview.icon.rawValue + " icon")
+                    Button("End theme preview") { store.preview = nil }
+                }
+            }.padding(14).dashitCard(cornerRadius: 14)
+        }
         if UIApplication.shared.supportsAlternateIcons && (active != .classic || current != nil) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Home Screen icon").font(.headline)
@@ -32,7 +51,7 @@ struct SeasonalSettings: View {
 
     private func iconButton(_ season: Season, label: String) -> some View {
         Button {
-            guard !changing, season == .classic || season == SeasonStore.shared.selection else { return }
+            guard !changing, season == .classic || season == SeasonStore.shared.icon else { return }
             changing = true
             Task { @MainActor in
                 defer { changing = false }
