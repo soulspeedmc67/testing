@@ -1,4 +1,4 @@
-name: Read TestFlight status
+name: DASHit iOS release
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Read build 494
+      - name: Check Apple release
         env:
           P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           ISS: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -26,22 +26,33 @@ jobs:
           const now=Math.floor(Date.now()/1000)
           const data=encode({alg:'ES256',kid:process.env.KID.trim(),typ:'JWT'})+'.'+encode({iss:process.env.ISS.trim(),iat:now-10,exp:now+180,aud:'appstoreconnect-v1'})
           const jwt=data+'.'+sign('sha256',Buffer.from(data),{key:process.env.P8.trim(),dsaEncoding:'ieee-p1363'}).toString('base64url')
-          async function get(path){
-            const res=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{headers:{Authorization:'Bearer '+jwt},redirect:'error'})
-            if(!res.ok)throw Error('Apple status '+res.status)
-            return (await res.json()).data
+          async function api(path,method='GET',data){
+           const res=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{method,headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:data?JSON.stringify({data}):undefined,redirect:'error'})
+           if(res.status===204)return
+           const result=await res.json()
+           if(!res.ok)throw Error(method+' '+path.split('?')[0]+' '+res.status+' '+result.errors.map(e=>e.code+' '+e.detail).join(' ').slice(0,460))
+           return result.data
           }
+          const rel=(type,id)=>({data:{type,id}})
           ;(async()=>{
-            for(const bundle of ['com.dashit.app','com.dashit.admin']){
-              const [app]=await get('apps?filter[bundleId]='+bundle)
-              if(!app){ console.log('Not found',bundle);continue }
-              const versions=await get('apps/'+app.id+'/appStoreVersions?limit=4');for(const v of versions)console.log('Store:',bundle,v.attributes.versionString,v.attributes.appStoreState,v.attributes.releaseType);const builds=await get('builds?filter[app]='+app.id+'&sort=-uploadedDate&limit=2')
-              for(const build of builds){
-                const v=await get('builds/'+build.id+'/preReleaseVersion')
-                const detail=await get('builds/'+build.id+'/buildBetaDetail')
-                console.log('Result:',bundle,v.attributes.version,build.attributes.version,build.attributes.processingState,detail.attributes.internalBuildState)
-              }
-            }
+          const [app]=await api('apps?filter[bundleId]=com.dashit.app')
+          if(app.attributes.bundleId!=='com.dashit.app')throw Error('App mismatch')
+          const versions=await api('apps/'+app.id+'/appStoreVersions?filter[platform]=IOS&limit=10')
+          let version=versions.find(v=>v.attributes.versionString==='1.0.17')
+          if(!version){
+           if(!versions.some(v=>v.attributes.versionString==='1.0.15'&&v.attributes.appStoreState==='READY_FOR_SALE'))throw Error('Unexpected current version')
+           version=await api('appStoreVersions','POST',{type:'appStoreVersions',attributes:{platform:'IOS',versionString:'1.0.17',releaseType:'AFTER_APPROVAL'},relationships:{app:rel('apps',app.id)}})
+          }
+          console.log('Store:',version.attributes.versionString,version.attributes.appStoreState,version.attributes.releaseType)
+          const locales=await api('appStoreVersions/'+version.id+'/appStoreVersionLocalizations')
+          for(const loc of locales){
+           const sets=await api('appStoreVersionLocalizations/'+loc.id+'/appScreenshotSets')
+           console.log('Locale:',loc.attributes.locale,'screenshots',sets.length,'notes',!!loc.attributes.whatsNew)
+           if(loc.attributes.locale.startsWith('en-')&&!loc.attributes.whatsNew)await api('appStoreVersionLocalizations/'+loc.id,'PATCH',{type:loc.type,id:loc.id,attributes:{whatsNew:'Explore categories with clearer product previews, enjoy seasonal storefront designs, and apply a matching app icon from your profile when available.'}})
+          }
+          const submissions=await api('apps/'+app.id+'/reviewSubmissions?limit=3')
+          console.log('Reviews:',submissions.map(s=>s.attributes.state))
+
           })().catch(e=>{console.error(e.message);process.exitCode=1})
           JS
 
