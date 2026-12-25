@@ -90,6 +90,7 @@ struct AdminSeasonControls: View {
 private struct SeasonalAnnouncementEditor: View {
     @State private var holiday = "Christmas"
     @State private var titles: [String: String] = [:]
+    @State private var headings: [String: String] = [:]
     @State private var messages: [String: String] = [:]
     @State private var visible: [String: Bool] = [:]
     @State private var ready = false
@@ -112,6 +113,13 @@ private struct SeasonalAnnouncementEditor: View {
         )
     }
 
+    private var headingBinding: Binding<String> {
+        Binding(
+            get: { headings[holiday, default: ""] },
+            set: { headings[holiday] = $0 }
+        )
+    }
+
     private var messageBinding: Binding<String> {
         Binding(
             get: { messages[holiday, default: ""] },
@@ -120,25 +128,36 @@ private struct SeasonalAnnouncementEditor: View {
     }
 
     var body: some View {
+        let defaultTitle = holiday == "Christmas" ? "Merry Christmas" : "Eid Mubarak"
         Section {
             if ready {
                 Picker("Holiday", selection: $holiday) {
                     ForEach(holidays, id: \.self) { Text($0).tag($0) }
                 }.pickerStyle(.segmented)
                 Toggle("Show announcement", isOn: isVisibleBinding)
-                TextField("Heading", text: titleBinding)
-                TextField("Message", text: messageBinding, axis: .vertical)
-                    .lineLimit(2...5)
-                let valid = titles[holiday, default: ""].utf16.count <= 40 && messages[holiday, default: ""].utf16.count <= 100
-                if !valid { Text("Use up to 40 characters for the heading and 100 for the message.").foregroundStyle(.red) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Top line (gold greeting)").font(.caption).foregroundStyle(.secondary)
+                    TextField(defaultTitle, text: titleBinding, axis: .vertical)
+                        .lineLimit(1...4)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Heading (bold middle line)").font(.caption).foregroundStyle(.secondary)
+                    TextField("Groceries at your door in minutes", text: headingBinding, axis: .vertical)
+                        .lineLimit(1...4)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Subheading (bottom line)").font(.caption).foregroundStyle(.secondary)
+                    TextField("Lowest delivery charge from {amount}", text: messageBinding, axis: .vertical)
+                        .lineLimit(2...6)
+                }
                 Button(saving ? "Saving…" : "Save " + holiday + " announcement") {
                     Task { await save() }
-                }.disabled(!valid)
+                }
             } else if status.isEmpty { ProgressView() }
             else { Button("Retry") { Task { await load() } } }
             if !status.isEmpty { Text(status).font(.footnote) }
         } header: { Text("Seasonal announcement") }
-        footer: { Text("Leave fields blank for default wording. Use {amount} in the message for the current delivery threshold. Hiding the box keeps your text and leaves fees unchanged.") }
+        footer: { Text("All three boxes match the banner from top to bottom. Leave any box blank for its default text. No character limit. Use {amount} for the current delivery threshold. Hiding the box keeps your text and leaves fees unchanged.") }
         .disabled(saving)
         .onChange(of: holiday) { status = "" }
         .task { await load() }
@@ -151,6 +170,7 @@ private struct SeasonalAnnouncementEditor: View {
             let data = snapshot.data() ?? [:]
             for name in holidays {
                 titles[name] = data[name + "Title"] as? String ?? ""
+                headings[name] = data[name + "Heading"] as? String ?? ""
                 messages[name] = data[name] as? String ?? ""
                 visible[name] = data[name + "Hidden"] as? Bool != true
             }
@@ -166,6 +186,7 @@ private struct SeasonalAnnouncementEditor: View {
             let fields: [String: Any] = [
                 holiday: messages[holiday, default: ""].trimmingCharacters(in: .whitespacesAndNewlines),
                 holiday + "Title": titles[holiday, default: ""].trimmingCharacters(in: .whitespacesAndNewlines),
+                holiday + "Heading": headings[holiday, default: ""].trimmingCharacters(in: .whitespacesAndNewlines),
                 holiday + "Hidden": !visible[holiday, default: true]
             ]
             try await ref.setData(fields, merge: true)

@@ -12,16 +12,18 @@ struct SeasonalDeliveryBanner: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         let gold = Color(hex: 0xFFE3A2)
         let threshold = CurrencyFormatter.format(CartBillBreakdown.freeDeliveryThreshold)
+        let customHeading = SeasonStore.shared.announcements[season.rawValue + "Heading"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let defaultHeading = minutes.map { "Groceries at your door in \($0) minutes" } ?? "Delivery time confirmed by the store"
+        let customSubheading = SeasonStore.shared.announcements[season.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         VStack(alignment: .leading, spacing: 6) {
             Text(greeting)
                 .font(.system(.title2, design: .serif, weight: .bold))
                 .foregroundStyle(gold)
                 .padding(.bottom, 5)
-            let custom = SeasonStore.shared.announcements[season.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            Text(custom.isEmpty ? "Lowest delivery charge on orders \(threshold)+" : custom.replacingOccurrences(of: "{amount}", with: threshold))
+            Text(customHeading.isEmpty ? defaultHeading : customHeading.replacingOccurrences(of: "{amount}", with: threshold))
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text(minutes.map { "Groceries at your door in \($0) minutes" } ?? "Delivery time confirmed by the store")
+            Text(customSubheading.isEmpty ? "Lowest delivery charge on orders \(threshold)+" : customSubheading.replacingOccurrences(of: "{amount}", with: threshold))
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.88))
         }
