@@ -21,6 +21,10 @@ on:
         description: "Only build, sign, and upload DASHit Admin to TestFlight (skip Customer app)"
         type: boolean
         default: false
+      customer_only:
+        description: "Only build, sign, and upload DASHit Customer to TestFlight (skip Admin app)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -191,22 +195,26 @@ jobs:
             echo "admin_only=true: skipping DASHit Customer archive"
           fi
 
-          test -f "$RUNNER_TEMP/admin_pp.mobileprovision"
-          echo "=== Building DASHit Admin Console App Archive ==="
-          xcodebuild archive \
-            -project DASHit.xcodeproj \
-            -scheme DASHitAdmin \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -archivePath build/DASHitAdmin.xcarchive \
-            -skipMacroValidation \
-            -skipPackagePluginValidation \
-            CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 300)) \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            ENABLE_USER_SCRIPT_SANDBOXING=NO
+          if [ "${{ inputs.customer_only }}" != "true" ]; then
+            test -f "$RUNNER_TEMP/admin_pp.mobileprovision"
+            echo "=== Building DASHit Admin Console App Archive ==="
+            xcodebuild archive \
+              -project DASHit.xcodeproj \
+              -scheme DASHitAdmin \
+              -configuration Release \
+              -destination "generic/platform=iOS" \
+              -archivePath build/DASHitAdmin.xcarchive \
+              -skipMacroValidation \
+              -skipPackagePluginValidation \
+              CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 300)) \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES \
+              ENABLE_USER_SCRIPT_SANDBOXING=NO
+          else
+            echo "customer_only=true: skipping DASHit Admin archive"
+          fi
 
       - name: Package and Sign Native IPAs
         env:
@@ -279,8 +287,10 @@ jobs:
               echo "Verified DASHit shop build $BUILD_VER and both seasonal icons"
             fi
           fi
-          sign_and_package "DASHitAdmin.xcarchive" "DASHitAdmin" "DASHit-Admin.ipa" "$RUNNER_TEMP/admin_pp.mobileprovision"
-          codesign --verify --deep --strict Payload/DASHitAdmin.app
+          if [ "${{ inputs.customer_only }}" != "true" ]; then
+            sign_and_package "DASHitAdmin.xcarchive" "DASHitAdmin" "DASHit-Admin.ipa" "$RUNNER_TEMP/admin_pp.mobileprovision"
+            codesign --verify --deep --strict Payload/DASHitAdmin.app
+          fi
 
       - name: Upload Native iOS IPA Artifact
         if: false
@@ -317,12 +327,17 @@ jobs:
 
           if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
             echo "Uploading via Apple ID + App-Specific Password..."
-            xcrun altool --upload-app \
+            if xcrun altool --upload-app \
               --type ios \
               --file ios-swift/build/DASHit-Native.ipa \
               --username "$APPLE_ID" \
               --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-              >/dev/null 2>&1 && UPLOAD_SUCCESS=1 || echo "Apple ID upload attempt failed."
+              --show-progress > "$RUNNER_TEMP/customer_appleid_altool.log" 2>&1; then
+              UPLOAD_SUCCESS=1
+            else
+              echo "Apple ID upload attempt failed."
+              tail -n 20 "$RUNNER_TEMP/customer_appleid_altool.log" || true
+            fi
           fi
 
           if [ $UPLOAD_SUCCESS -eq 0 ] && [ -n "$APP_STORE_CONNECT_KEY_P8" ] && [ -n "$APP_STORE_CONNECT_ISSUER_ID" ]; then
@@ -335,12 +350,17 @@ jobs:
             printf "%s\n" "$APP_STORE_CONNECT_KEY_P8" > ~/.private_keys/AuthKey_${CLEAN_KEY_ID}.p8
             chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${CLEAN_KEY_ID}.p8
 
-            xcrun altool --upload-app \
+            if xcrun altool --upload-app \
               --type ios \
               --file ios-swift/build/DASHit-Native.ipa \
               --apiKey "$CLEAN_KEY_ID" \
               --apiIssuer "$CLEAN_ISSUER_ID" \
-              >/dev/null 2>&1 && UPLOAD_SUCCESS=1 || echo "API Key upload attempt failed."
+              --show-progress > "$RUNNER_TEMP/customer_apikey_altool.log" 2>&1; then
+              UPLOAD_SUCCESS=1
+            else
+              echo "API Key upload attempt failed."
+              tail -n 30 "$RUNNER_TEMP/customer_apikey_altool.log" || true
+            fi
           fi
 
           if [ $UPLOAD_SUCCESS -eq 0 ]; then
@@ -352,7 +372,7 @@ jobs:
 
       - name: Upload Admin App to TestFlight
         # Needs the admin profile, and an app for com.dashit.admin in App Store Connect.
-        if: github.ref_name != 'codex/seasonal-testflight' && inputs.skip_testflight != true && env.ADMIN_PROVISION_PROFILE_BASE64 != '' && env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''
+        if: inputs.customer_only != true && github.ref_name != 'codex/seasonal-testflight' && inputs.skip_testflight != true && env.ADMIN_PROVISION_PROFILE_BASE64 != '' && env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''
         env:
           ADMIN_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_ADMIN_PROVISION_PROFILE_BASE64 }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
