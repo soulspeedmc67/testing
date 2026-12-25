@@ -17,6 +17,10 @@ on:
         description: "Build the cigarette section into the iPhone shop app (App Store guideline 1.4.3: a build with it can't pass App Store review)"
         type: boolean
         default: false
+      admin_only:
+        description: "Only build, sign, and upload DASHit Admin to TestFlight (skip Customer app)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -166,22 +170,26 @@ jobs:
           else
             echo "Cigarette section: off"
           fi
-          echo "=== Building DASHit Customer App Archive ==="
-          xcodebuild archive \
-            -project DASHit.xcodeproj \
-            -scheme DASHit \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -archivePath build/DASHit.xcarchive \
-            -skipMacroValidation \
-            -skipPackagePluginValidation \
-            CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 300)) \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            ENABLE_USER_SCRIPT_SANDBOXING=NO \
-            "${SHOP_FLAGS[@]}"
+          if [ "${{ inputs.admin_only }}" != "true" ]; then
+            echo "=== Building DASHit Customer App Archive ==="
+            xcodebuild archive \
+              -project DASHit.xcodeproj \
+              -scheme DASHit \
+              -configuration Release \
+              -destination "generic/platform=iOS" \
+              -archivePath build/DASHit.xcarchive \
+              -skipMacroValidation \
+              -skipPackagePluginValidation \
+              CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 300)) \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES \
+              ENABLE_USER_SCRIPT_SANDBOXING=NO \
+              "${SHOP_FLAGS[@]}"
+          else
+            echo "admin_only=true: skipping DASHit Customer archive"
+          fi
 
           test -f "$RUNNER_TEMP/admin_pp.mobileprovision"
           echo "=== Building DASHit Admin Console App Archive ==="
@@ -259,15 +267,17 @@ jobs:
             ls -lh "$OUTPUT_IPA"
           }
 
-          sign_and_package "DASHit.xcarchive" "DASHit" "DASHit-Native.ipa" "$RUNNER_TEMP/build_pp.mobileprovision"
-          if [ "$GITHUB_REF_NAME" = "release/compatible-ios" ]; then
-            test -f "$RUNNER_TEMP/widget_pp.mobileprovision"
-            test -d Payload/DASHit.app/PlugIns
-            for icon in AppIconChristmas AppIconEid; do
-              /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" Payload/DASHit.app/Info.plist >/dev/null
-            done
-            codesign --verify --deep --strict Payload/DASHit.app
-            echo "Verified DASHit shop build $BUILD_VER and both seasonal icons"
+          if [ "${{ inputs.admin_only }}" != "true" ]; then
+            sign_and_package "DASHit.xcarchive" "DASHit" "DASHit-Native.ipa" "$RUNNER_TEMP/build_pp.mobileprovision"
+            if [ "$GITHUB_REF_NAME" = "release/compatible-ios" ]; then
+              test -f "$RUNNER_TEMP/widget_pp.mobileprovision"
+              test -d Payload/DASHit.app/PlugIns
+              for icon in AppIconChristmas AppIconEid; do
+                /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" Payload/DASHit.app/Info.plist >/dev/null
+              done
+              codesign --verify --deep --strict Payload/DASHit.app
+              echo "Verified DASHit shop build $BUILD_VER and both seasonal icons"
+            fi
           fi
           sign_and_package "DASHitAdmin.xcarchive" "DASHitAdmin" "DASHit-Admin.ipa" "$RUNNER_TEMP/admin_pp.mobileprovision"
           codesign --verify --deep --strict Payload/DASHitAdmin.app
@@ -294,7 +304,7 @@ jobs:
 
       - name: Upload Native Swift to TestFlight (Internal Testing)
         # Decided on the job's env (set above): a step's own env isn't there yet when its `if` is read.
-        if: inputs.skip_testflight != true && ((env.APPLE_ID != '' && env.APPLE_APP_SPECIFIC_PASSWORD != '') || (env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''))
+        if: inputs.admin_only != true && inputs.skip_testflight != true && ((env.APPLE_ID != '' && env.APPLE_APP_SPECIFIC_PASSWORD != '') || (env.APP_STORE_CONNECT_KEY_P8 != '' && env.APP_STORE_CONNECT_ISSUER_ID != ''))
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -361,9 +371,10 @@ jobs:
               --file ios-swift/build/DASHit-Admin.ipa \
               --apiKey "$CLEAN_KEY_ID" \
               --apiIssuer "$CLEAN_ISSUER_ID" \
-              >/dev/null 2>&1; then
+              --show-progress > "$RUNNER_TEMP/admin_altool.log" 2>&1; then
             echo "SUCCESS: Admin IPA uploaded to Apple TestFlight!"
           else
+            tail -n 30 "$RUNNER_TEMP/admin_altool.log" || true
             echo "::error::Admin TestFlight upload failed"
             exit 1
           fi
