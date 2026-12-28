@@ -61,10 +61,15 @@ export default function SearchPage() {
   }, []);
 
   useEffect(() => {
-    const savedCart = localStorage.getItem("dashit_cart");
-    if (savedCart) {
-      try { setCart(JSON.parse(savedCart)); } catch (e) {}
-    }
+    const syncCart = () => {
+      try {
+        const savedCart = localStorage.getItem("dashit_cart");
+        setCart(savedCart ? JSON.parse(savedCart) : []);
+      } catch (e) {}
+    };
+    syncCart();
+    window.addEventListener("dashit_cart_updated", syncCart);
+    return () => window.removeEventListener("dashit_cart_updated", syncCart);
   }, []);
 
   useEffect(() => {

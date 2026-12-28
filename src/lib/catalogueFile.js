@@ -1,4 +1,7 @@
 import { withShelf } from "./categorize";
+import { syncStoredCartWithProducts } from "./cartSync";
+import { shouldAcceptCatalogDownload, applyProductPatchToMap } from "./productEdit";
+export { shouldAcceptCatalogDownload, applyProductPatchToMap };
 
 /**
  * The web shop's product list, from the same file the Android and iPhone apps
@@ -37,6 +40,9 @@ let shown = null; // memoised list for subscribers
 const subscribers = new Set();
 let started = false;
 let pollTimer = null;
+let lastChangesCheckAt = 0;
+let changesInFlight = null;
+let resumeListenersAttached = false;
 
 function readSaved() {
   if (typeof window === "undefined") return null;
@@ -75,6 +81,7 @@ function list() {
 function broadcast() {
   shown = null;
   const products = list();
+  syncStoredCartWithProducts(products);
   subscribers.forEach((cb) => {
     try {
       cb(products);
@@ -95,7 +102,7 @@ function fold(entries, version) {
 
 async function download() {
   try {
-    const res = await fetch(FILE_URL, { headers: { Accept: "application/json" } });
+    const res = await fetch(FILE_URL, { headers: { Accept: "application/json" }, cache: "no-cache" });
     if (!res.ok) return false;
     const file = await res.json();
     const products = Array.isArray(file?.products) ? file.products : [];
@@ -106,8 +113,8 @@ async function download() {
     // website checks the file itself, and a shorter one means products were
     // really removed, so it is taken as it is.
     const checked = Number(file?.format) >= 2 || !(before > 100 && live < before * 0.5);
-    if (!isExplicitClear && (!(file.version > 0) || !checked)) return false;
-    if (state && state.version === file.version) return false;
+    if (!checked) return false;
+    if (!shouldAcceptCatalogDownload(state, file, isExplicitClear)) return false;
     state = { version: file.version, items: {} };
     fold(products, file.version);
     save();
@@ -117,20 +124,35 @@ async function download() {
   }
 }
 
-async function fetchChanges() {
+async function fetchChanges({ force = false } = {}) {
   if (!state?.version) return false;
-  try {
-    const res = await fetch(`${CHANGES_URL}?since=${encodeURIComponent(state.version)}`);
-    if (!res.ok) return false;
-    const body = await res.json();
-    const changed = Array.isArray(body?.products) ? body.products : [];
-    if (changed.length === 0 && !(body?.version > state.version)) return false;
-    fold(changed, body.version);
-    save();
-    return changed.length > 0;
-  } catch (e) {
-    return false;
+  const now = Date.now();
+  if (!force && now - lastChangesCheckAt < 2000) {
+    return changesInFlight || false;
   }
+  if (changesInFlight) return changesInFlight;
+
+  lastChangesCheckAt = now;
+  changesInFlight = (async () => {
+    try {
+      const res = await fetch(`${CHANGES_URL}?since=${encodeURIComponent(state.version)}`, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!res.ok) return false;
+      const body = await res.json();
+      const changed = Array.isArray(body?.products) ? body.products : [];
+      if (changed.length === 0 && !(body?.version > state.version)) return false;
+      fold(changed, body.version);
+      save();
+      return changed.length > 0;
+    } catch (e) {
+      return false;
+    } finally {
+      changesInFlight = null;
+    }
+  })();
+  return changesInFlight;
 }
 
 function schedulePoll() {
@@ -151,7 +173,10 @@ function schedulePoll() {
  */
 async function fetchEverything() {
   try {
-    const res = await fetch(`${CHANGES_URL}?since=0`);
+    const res = await fetch(`${CHANGES_URL}?since=0`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
     if (!res.ok) return false;
     const body = await res.json();
     const products = Array.isArray(body?.products) ? body.products : [];
@@ -166,9 +191,21 @@ async function fetchEverything() {
   }
 }
 
+function attachResumeListeners() {
+  if (resumeListenersAttached || typeof window === "undefined" || typeof document === "undefined") return;
+  resumeListenersAttached = true;
+  const checkNow = async () => {
+    if (subscribers.size === 0 || document.visibilityState !== "visible") return;
+    if (await fetchChanges()) broadcast();
+  };
+  document.addEventListener("visibilitychange", checkNow);
+  window.addEventListener("focus", checkNow);
+}
+
 async function start() {
   if (started || typeof window === "undefined") return;
   started = true;
+  attachResumeListeners();
   for (let attempt = 0; ; attempt += 1) {
     if (await download()) {
       broadcast();
@@ -185,6 +222,8 @@ async function start() {
     }
     await new Promise((r) => setTimeout(r, Math.min(30000, 5000 * (attempt + 1))));
   }
+  // Pick up any admin price/stock edits made since the last static catalog.json build right away.
+  if (await fetchChanges({ force: true })) broadcast();
   schedulePoll();
 }
 
@@ -245,15 +284,9 @@ export function clearShopProductsCache() {
  * change. The version is left alone, so nothing newer from the server is skipped.
  */
 export function patchShopProducts(changes) {
+  if (!state) state = readSaved();
   if (!state || !Array.isArray(changes)) return;
-  let touched = false;
-  const items = { ...state.items };
-  for (const change of changes) {
-    const id = String(change?.id || "");
-    if (!id || !items[id] || !change.fields) continue;
-    items[id] = { ...items[id], ...change.fields };
-    touched = true;
-  }
+  const { items, touched } = applyProductPatchToMap(state.items, changes);
   if (!touched) return;
   state = { ...state, items };
   save();

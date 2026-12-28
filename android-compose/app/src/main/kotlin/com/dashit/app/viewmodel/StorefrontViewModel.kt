@@ -144,7 +144,10 @@ class StorefrontViewModel(
     init {
         viewModelScope.launch {
             repository.observeProducts()
-                .map { everything -> everything.partition { it.isAgeRestricted } }
+                .map { everything ->
+                    CartViewModel.shared.syncPrices(everything)
+                    everything.partition { it.isAgeRestricted }
+                }
                 .flowOn(Dispatchers.Default)
                 .collect { (tobacco, browseable) ->
                     _tobaccoProducts.value = tobacco

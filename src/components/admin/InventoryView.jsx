@@ -25,6 +25,7 @@ import {
   MinusCircle,
   PlusCircle,
   CirclePlus,
+  Pencil,
 } from "lucide-react";
 import { generateCsvString, triggerCsvDownload, INVENTORY_CSV_COLUMNS } from "../../lib/csvExport";
 import { isPlaceholderImage } from "../../lib/productPhotoMatch";
@@ -43,6 +44,7 @@ export default function InventoryView({
   isDeletingAllProducts = false,
   onNavigateTab,
   onDeleteProduct,
+  onEditProduct,
   selectedDistributor = "All",
   onSelectDistributor,
   darkMode = false,
@@ -275,9 +277,19 @@ export default function InventoryView({
                   >
                     {p.distributor || "Myself"}
                   </button>
-                  <p className="text-[12px] font-medium truncate" style={{ color: IOS.orange }}>
-                    ₹{p.price} • {p.unit || "1 pc"}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onEditProduct?.(p)}
+                    className="text-[12px] font-medium truncate text-left cursor-pointer hover:underline"
+                    style={{ color: IOS.orange }}
+                    title="Edit price & details"
+                  >
+                    ₹{p.price}
+                    {p.originalPrice && p.originalPrice > p.price ? (
+                      <span className="line-through opacity-60 ml-1">₹{p.originalPrice}</span>
+                    ) : null}{" "}
+                    • {p.unit || "1 pc"}
+                  </button>
                 </div>
                 {/* Web extra: add a delivery's worth in one tap. */}
                 <div className="hidden xl:flex items-center gap-1">
@@ -308,6 +320,15 @@ export default function InventoryView({
                   </span>
                   <button type="button" onClick={() => onQuickStockAdjust(id, 1)} aria-label={`One more ${p.name}`} className="cursor-pointer">
                     <PlusCircle className="w-[24px] h-[24px]" style={{ color: IOS.orange }} fill="currentColor" stroke="var(--ios-card)" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onEditProduct?.(p)}
+                    aria-label={`Edit ${p.name}`}
+                    title="Edit price & details"
+                    className="pl-1 cursor-pointer"
+                  >
+                    <Pencil className="w-[16px] h-[16px] ios-secondary" />
                   </button>
                   <button
                     type="button"

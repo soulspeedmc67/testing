@@ -73,10 +73,21 @@ class FirestoreRepository {
                 if (retry == 1) trySend(CatalogSeed.products)
                 delay(minOf(30_000L, 5_000L * (1 shl retry++)))
             }
-            // 3. What changed since, while the app is on screen.
+            // 3. What changed since: check immediately after initial load, on foreground
+            // resume, and periodically every 20 seconds while on screen.
+            if (file.fetchChanges()) deliver()
+            var wasForeground = com.dashit.app.data.OrderNotifications.isAppInForeground
+            var elapsedMs = 0L
             while (true) {
-                delay(30_000)
-                if (com.dashit.app.data.OrderNotifications.isAppInForeground && file.fetchChanges()) deliver()
+                delay(2_000)
+                val isForeground = com.dashit.app.data.OrderNotifications.isAppInForeground
+                val resumed = isForeground && !wasForeground
+                wasForeground = isForeground
+                elapsedMs += 2_000
+                if (isForeground && (resumed || elapsedMs >= 20_000L)) {
+                    elapsedMs = 0L
+                    if (file.fetchChanges()) deliver()
+                }
             }
         }
 

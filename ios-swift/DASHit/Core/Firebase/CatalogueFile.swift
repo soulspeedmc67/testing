@@ -23,6 +23,8 @@ final class CatalogueFile: NSObject, ListenerRegistration {
     private var version: Int64 = 0
     private var isRemoved = false
     private var pollTask: Task<Void, Never>?
+    private var activeTask: Task<Void, Never>?
+    private var lastChangesFetchAt: Date = .distantPast
     private let completion: ([Product]) -> Void
 
     init(completion: @escaping ([Product]) -> Void) {
@@ -34,9 +36,16 @@ final class CatalogueFile: NSObject, ListenerRegistration {
     func remove() {
         isRemoved = true
         pollTask?.cancel()
+        activeTask?.cancel()
     }
 
     private func start() {
+        activeTask = Task.detached(priority: .userInitiated) { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                guard let self, !Task.isCancelled else { break }
+                if await self.fetchChanges(force: false) { await self.deliver() }
+            }
+        }
         pollTask = Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             // 1. The copy on the phone: at once, no network.
@@ -61,11 +70,13 @@ final class CatalogueFile: NSObject, ListenerRegistration {
                 try? await Task.sleep(for: .seconds(min(30, 5 * (1 << retry))))
                 retry += 1
             }
+            // Immediately ask for edits newer than our file instead of sleeping 30s first.
+            if !Task.isCancelled, await self.fetchChanges(force: true) { await self.deliver() }
             // 3. What changed since, while the app is on screen.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 let active = await MainActor.run { UIApplication.shared.applicationState == .active }
-                if active, await self.fetchChanges() { await self.deliver() }
+                if active, await self.fetchChanges(force: false) { await self.deliver() }
             }
         }
     }
@@ -106,7 +117,8 @@ final class CatalogueFile: NSObject, ListenerRegistration {
             // the website checks the file itself, and a shorter one means products
             // were really removed, so it is taken as it is.
             let checked = file.format >= 2 || (shownCount >= 50 && (before == 0 || Double(shownCount) >= Double(before) * 0.9))
-            guard file.version > 0, checked else { return false }
+            let isNewerOrEmpty = self.entries.isEmpty || file.version > self.version
+            guard file.version > 0, checked, isNewerOrEmpty else { return false }
             self.replaceAll(file)
             try? FileManager.default.createDirectory(at: Self.savedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: Self.savedURL, options: .atomic)
@@ -120,17 +132,28 @@ final class CatalogueFile: NSObject, ListenerRegistration {
     }
 
     /// True when something changed since this phone's version.
-    private func fetchChanges() async -> Bool {
-        let since = await run { self.version }
-        guard since > 0 else { return false }
+    private func fetchChanges(force: Bool = false) async -> Bool {
+        let state: (since: Int64, skip: Bool) = await run {
+            let now = Date()
+            if !force && now.timeIntervalSince(self.lastChangesFetchAt) < 2.0 {
+                return (self.version, true)
+            }
+            if self.version > 0 {
+                self.lastChangesFetchAt = now
+            }
+            return (self.version, false)
+        }
+        guard !state.skip, state.since > 0 else { return false }
         var components = URLComponents(url: Self.server.appendingPathComponent("api/catalog/changes.php"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "since", value: String(since))]
-        guard let url = components.url,
-              let (data, response) = try? await URLSession.shared.data(from: url),
+        components.queryItems = [URLQueryItem(name: "since", value: String(state.since))]
+        guard let url = components.url else { return false }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
         let changed = json["products"] as? [[String: Any]] ?? []
-        let newVersion = (json["version"] as? NSNumber)?.int64Value ?? since
+        let newVersion = (json["version"] as? NSNumber)?.int64Value ?? state.since
         return await run {
             for entry in changed {
                 if let id = entry["id"] as? String { self.entries[id] = entry }

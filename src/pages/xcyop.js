@@ -79,6 +79,7 @@ import {
   saveCoupons,
   fetchProducts,
   upsertProduct,
+  updateProductDetails,
   deleteProduct as fsDeleteProduct,
   adjustSingleProductStock,
   bulkUpdateProductStock,
@@ -98,6 +99,7 @@ import {
   ORDER_STATUS,
   ORDER_CHANGE_WINDOW_SECONDS
 } from "../lib/db";
+import EditProductSheet from "../components/admin/EditProductSheet";
 import { DEFAULT_COUPONS } from "../lib/coupons";
 import { searchOffByBarcode, searchOffByQuery } from "../lib/openFoodFacts";
 import {
@@ -704,6 +706,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
     stock: 100,
   });
   const [isPublishingProduct, setIsPublishingProduct] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
 
   // Distributors State
   const [distributors, setDistributors] = useState([]);
@@ -1226,10 +1229,17 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
     }
 
     setIsPublishingProduct(true);
-    const prodId = productForm.barcode || `prod-${Date.now()}`;
+    const matchedByBarcode = productForm.barcode
+      ? catalogue.find(
+          (p) =>
+            String(p.id || "") === String(productForm.barcode) ||
+            String(p.barcode || "") === String(productForm.barcode)
+        )
+      : null;
+    const prodId = matchedByBarcode?.id || productForm.barcode || `prod-${Date.now()}`;
     const newProduct = {
       id: prodId,
-      barcode: productForm.barcode || prodId,
+      barcode: productForm.barcode || matchedByBarcode?.barcode || prodId,
       name: productForm.name.trim(),
       cat: productForm.cat,
       distributor: productForm.distributor ? productForm.distributor.trim() : "",
@@ -1259,7 +1269,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
         const idx = prev.findIndex((p) => p.id === prodId || p.barcode === prodId);
         if (idx !== -1) {
           const copy = [...prev];
-          copy[idx] = newProduct;
+          copy[idx] = { ...copy[idx], ...newProduct };
           return copy;
         }
         return [newProduct, ...prev];
@@ -1281,10 +1291,26 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
       });
       setActiveTab("catalogue");
     } catch (err) {
-      showToast(`Notice: ${err?.message || "Saved product"}`);
+      showToast(`Could not save product: ${err?.message || "Check connection or permissions."}`);
     } finally {
       setIsPublishingProduct(false);
     }
+  };
+
+  const handleSaveEditedProduct = async (product, updates) => {
+    const prodId = String(product.id || product.barcode || "").trim();
+    const saved = await updateProductDetails(prodId, updates);
+    setCatalogue((prev) =>
+      prev.map((p) => {
+        if (String(p.id || p.barcode) !== prodId) return p;
+        const merged = { ...p, ...saved };
+        if (saved.originalPrice === null) delete merged.originalPrice;
+        if (saved.mrp === null) delete merged.mrp;
+        if (saved.badge === null) delete merged.badge;
+        return merged;
+      })
+    );
+    showToast(`Updated "${saved.name || product.name}" · ₹${saved.price}`);
   };
 
   /* CSV import — the plan arriving here has already been confirmed line by line
@@ -1983,6 +2009,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
           isDeletingAllProducts={isDeletingAllProducts}
           onNavigateTab={setActiveTab}
           onDeleteProduct={handleDeleteProduct}
+          onEditProduct={setEditingProduct}
           selectedDistributor={selectedDistributorForStock}
           onSelectDistributor={setSelectedDistributorForStock}
           darkMode={darkMode}
@@ -2034,6 +2061,7 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
         <CatalogueView
           catalogue={catalogue}
           onDeleteProduct={handleDeleteProduct}
+          onEditProduct={setEditingProduct}
           onDeleteAllProducts={handleDeleteAllProducts}
           isDeletingAllProducts={isDeletingAllProducts}
           onNavigateTab={setActiveTab}
@@ -2455,6 +2483,19 @@ function ProfessionalAdminDashboard({ isSandbox = false, currentUid = "", access
           fallbackImg={VISUAL_IMAGE_PALETTE[4].url}
         />
       )}
+
+      {/* EDIT PRODUCT SHEET */}
+      <EditProductSheet
+        open={Boolean(editingProduct)}
+        product={editingProduct}
+        categories={CATEGORIES.filter((c) => c !== "All").concat(
+          (catalogue || []).map((p) => String(p?.cat || "").trim()).filter(Boolean)
+        )}
+        distributors={distributors}
+        onSave={handleSaveEditedProduct}
+        onClose={() => setEditingProduct(null)}
+        darkMode={darkMode}
+      />
 
       {/* GST SALES BILL & TAX REPORT MODAL */}
       {showGstModal && (

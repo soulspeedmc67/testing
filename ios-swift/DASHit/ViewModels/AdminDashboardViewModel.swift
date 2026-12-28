@@ -865,6 +865,34 @@ public final class AdminDashboardViewModel: ObservableObject {
         })
     }
 
+    private static func isValidDocumentID(_ id: String) -> Bool {
+        !id.isEmpty && id != "." && id != ".." && !id.contains("/")
+            && !(id.hasPrefix("__") && id.hasSuffix("__"))
+    }
+
+    private static func syncVariants(
+        _ variants: [ProductVariant]?,
+        unit: String,
+        price: Double,
+        originalPrice: Double?
+    ) -> [ProductVariant]? {
+        guard let variants, !variants.isEmpty else { return nil }
+        let targetUnit = unit.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let idx = variants.firstIndex {
+            $0.unit.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == targetUnit
+        } ?? (variants.count == 1 ? 0 : nil)
+        guard let idx else { return nil }
+        return variants.enumerated().map { offset, variant in
+            guard offset == idx else { return variant }
+            return ProductVariant(
+                id: variant.id,
+                unit: unit.isEmpty ? variant.unit : unit,
+                price: price,
+                originalPrice: originalPrice
+            )
+        }
+    }
+
     public func saveProduct(
         id: String? = nil,
         name: String,
@@ -878,11 +906,25 @@ public final class AdminDashboardViewModel: ObservableObject {
         badge: String?
     ) {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-        let prodId = id ?? "prod_\(Date().timeIntervalSince1970)"
+        let rawId = id?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prodId = (rawId?.isEmpty == false ? rawId! : "prod_\(Int(Date().timeIntervalSince1970 * 1000))")
+        guard Self.isValidDocumentID(prodId) else {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            saveError = "That item's ID can't be saved to the store database."
+            return
+        }
+
         let existing = products.first(where: { $0.id == prodId })
-        let cleanBadge = badge?.isEmpty == false ? badge : nil
+        let cleanBadge = badge?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedBadge = cleanBadge?.isEmpty == false ? cleanBadge : nil
         // Never a stock picture: an item without a photo stays without one (it shows its first letter).
         let image = img.trimmingCharacters(in: .whitespacesAndNewlines)
+        let syncedVariants = Self.syncVariants(
+            existing?.variants,
+            unit: unit,
+            price: price,
+            originalPrice: originalPrice
+        )
 
         // An edit keeps what the form doesn't show (rating, variants, nutrition,
         // age limit); only a brand-new item takes the defaults.
@@ -896,10 +938,10 @@ public final class AdminDashboardViewModel: ObservableObject {
             ratingCount: existing?.ratingCount ?? "120",
             time: existing?.time ?? "8 mins",
             options: existing?.options,
-            badge: cleanBadge,
+            badge: resolvedBadge,
             img: image,
             cat: cat,
-            variants: existing?.variants,
+            variants: syncedVariants ?? existing?.variants,
             ageRestricted: existing?.ageRestricted ?? false,
             minAge: existing?.minAge,
             inStock: stock.map { $0 > 0 } ?? existing?.inStock ?? true,
@@ -907,6 +949,11 @@ public final class AdminDashboardViewModel: ObservableObject {
             stock: stock,
             distributor: distributor
         )
+
+        var deleted = deletedProductIds
+        if deleted.remove(prodId) != nil {
+            deletedProductIds = deleted
+        }
 
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             if let idx = products.firstIndex(where: { $0.id == prodId }) {
@@ -919,12 +966,14 @@ public final class AdminDashboardViewModel: ObservableObject {
         let data: [String: Any]
         if existing != nil {
             // Only the fields the form edits, so nothing else on the item is overwritten.
+            // Clear `mrp` alongside `originalPrice` so legacy imported MRP never overrides edits.
             var edited: [String: Any] = [
                 "name": name,
                 "unit": unit,
                 "price": price,
                 "originalPrice": originalPrice.map { $0 as Any } ?? FieldValue.delete(),
-                "badge": cleanBadge.map { $0 as Any } ?? FieldValue.delete(),
+                "mrp": FieldValue.delete(),
+                "badge": resolvedBadge.map { $0 as Any } ?? FieldValue.delete(),
                 "img": image,
                 "cat": cat,
                 "distributor": distributor,
@@ -935,10 +984,17 @@ public final class AdminDashboardViewModel: ObservableObject {
                 edited["stock"] = stock
                 edited["inStock"] = stock > 0
             }
+            if let syncedVariants {
+                edited["variants"] = syncedVariants.compactMap { toDict($0) }
+            }
             data = edited
         } else {
             var fresh = toDict(newProduct) ?? [:]
             fresh["active"] = true
+            fresh["mrp"] = FieldValue.delete()
+            if originalPrice == nil {
+                fresh["originalPrice"] = FieldValue.delete()
+            }
             fresh["createdAt"] = FieldValue.serverTimestamp()
             fresh["updatedAt"] = FieldValue.serverTimestamp()
             data = fresh

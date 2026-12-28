@@ -234,6 +234,56 @@ final class CartViewModel: ObservableObject {
         appliedCoupon = nil
     }
 
+    /// Updates prices, MRP, unit, and stock caps on items already in the cart when
+    /// the live catalogue refreshes, so a shopper never sees or checks out at stale prices.
+    func syncPrices(with products: [Product]) {
+        guard !items.isEmpty, !products.isEmpty else { return }
+        var byId: [String: Product] = [:]
+        byId.reserveCapacity(products.count)
+        for product in products {
+            byId[product.id] = product
+        }
+
+        var changed = false
+        let updated: [CartItem] = items.map { item in
+            guard let product = byId[item.productId] ?? byId[item.id] else { return item }
+            let matchedVariant: ProductVariant? = (item.id != item.productId)
+                ? product.variants?.first(where: { $0.id == item.id })
+                : nil
+            let nextPrice = matchedVariant?.price ?? product.price
+            let nextOriginalPrice = matchedVariant != nil ? matchedVariant?.originalPrice : product.originalPrice
+            let nextUnit = matchedVariant?.unit ?? product.unit
+            let nextName = product.name
+            let nextImg = product.img.isEmpty ? item.img : product.img
+            let nextMaxQty = product.stock ?? item.maxQuantity
+
+            if nextPrice == item.price &&
+               nextOriginalPrice == item.originalPrice &&
+               nextUnit == item.unit &&
+               nextName == item.name &&
+               nextImg == item.img &&
+               nextMaxQty == item.maxQuantity {
+                return item
+            }
+            changed = true
+            return CartItem(
+                id: item.id,
+                productId: item.productId,
+                name: nextName,
+                unit: nextUnit,
+                price: nextPrice,
+                originalPrice: nextOriginalPrice,
+                img: nextImg,
+                cat: product.cat,
+                qty: item.qty,
+                maxQuantity: nextMaxQty
+            )
+        }
+        if changed {
+            items = updated
+        }
+    }
+
     @Published var userOrdersCount: Int = 0
 
     /// The distance charge on the bill right now (`NightCharge`).

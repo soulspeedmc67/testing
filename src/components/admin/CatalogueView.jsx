@@ -12,6 +12,7 @@ import {
   Sparkles,
   Loader2,
   PackageX,
+  Pencil,
 } from "lucide-react";
 import { generateCsvString, triggerCsvDownload, CATALOGUE_CSV_COLUMNS } from "../../lib/csvExport";
 import { photoGaps } from "../../lib/productPhotoMatch";
@@ -24,6 +25,7 @@ import { setManualProductPhotos } from "../../lib/db";
 export default function CatalogueView({
   catalogue = [],
   onDeleteProduct,
+  onEditProduct,
   onDeleteAllProducts,
   isDeletingAllProducts = false,
   onNavigateTab,
@@ -290,8 +292,13 @@ export default function CatalogueView({
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-200/50 dark:border-zinc-800 flex items-center justify-between">
-                  <div>
+                <div className="pt-2 border-t border-slate-200/50 dark:border-zinc-800 flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onEditProduct?.(p)}
+                    className="text-left cursor-pointer hover:opacity-80"
+                    title="Edit price & details"
+                  >
                     <span className="text-sm font-black text-slate-900 dark:text-white">
                       ₹{p.price}
                     </span>
@@ -300,16 +307,30 @@ export default function CatalogueView({
                         ₹{p.originalPrice}
                       </span>
                     )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onDeleteProduct(p.id || p.barcode, p.name)}
-                    className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
-                    title="Remove from Store"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
+
+                  <div className="flex items-center gap-0.5">
+                    {onEditProduct && (
+                      <button
+                        type="button"
+                        onClick={() => onEditProduct(p)}
+                        className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer"
+                        title="Edit price & details"
+                        aria-label={`Edit ${p.name}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onDeleteProduct(p.id || p.barcode, p.name)}
+                      className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                      title="Remove from Store"
+                      aria-label={`Remove ${p.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

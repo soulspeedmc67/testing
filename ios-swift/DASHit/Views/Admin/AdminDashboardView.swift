@@ -1788,9 +1788,19 @@ struct AddProductSheetView: View {
     @State private var photoError: String?
     @State private var photoPromptCopied = false
 
-    private var priceValue: Double? {
-        Double(price.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+    private static func parseMoney(_ raw: String) -> Double? {
+        let cleaned = raw
+            .replacingOccurrences(of: "₹", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              let val = Double(cleaned),
+              val.isFinite,
+              val >= 0 else { return nil }
+        return val
     }
+
+    private var priceValue: Double? { Self.parseMoney(price) }
     /// The item already in the shop that this form changes, if any.
     private var existingItem: Product? { editingProduct ?? matchedProduct }
     private var canSave: Bool {
@@ -1803,7 +1813,37 @@ struct AddProductSheetView: View {
         value == value.rounded() ? String(Int(value)) : String(value)
     }
 
-    let categories = ["Staples", "Dairy", "Bakery", "Fruits", "Snacks", "Biscuits", "Beverages", "Instant Food", "Spices", "Personal Care", "Home Care", "Kitchen Care", "Toys & Games", "Stationery", "Other"]
+    private static let defaultCategories = [
+        "General", "Grocery", "Staples", "Dairy", "Bakery", "Fruits", "Vegetables",
+        "Snacks", "Biscuits", "Beverages", "Instant Food", "Ice Cream",
+        "Sweets & Chocolates", "Dry Fruits", "Spices", "Sauces & Spreads",
+        "Chicken", "Personal Care", "Home Care", "Kitchen Care",
+        "Toys & Games", "Stationery", "Other"
+    ]
+
+    private var availableCategories: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        let candidates = Self.defaultCategories + [cat] + vm.products.map(\.cat)
+        for item in candidates {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            result.append(trimmed)
+        }
+        return result
+    }
+
+    private var availableDistributors: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        let candidates = [Distributor.selfName] + vm.distributors.map(\.name) + [distributor]
+        for item in candidates {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            result.append(trimmed)
+        }
+        return result
+    }
 
     var body: some View {
         OptionalNavigationStack(enabled: !isEmbedded) {
@@ -1890,13 +1930,13 @@ struct AddProductSheetView: View {
                     TextField("Name, e.g. Amul Taaza Milk", text: $name)
                     TextField("Pack size, e.g. 1 kg or 500 ml", text: $unit)
                     Picker("Category", selection: $cat) {
-                        ForEach(categories, id: \.self) { c in
+                        ForEach(availableCategories, id: \.self) { c in
                             Text(c).tag(c)
                         }
                     }
                     Picker("Distributor", selection: $distributor) {
-                        ForEach(vm.distributors) { d in
-                            Text(d.name).tag(d.name)
+                        ForEach(availableDistributors, id: \.self) { name in
+                            Text(name).tag(name)
                         }
                     }
                 }
@@ -2008,9 +2048,18 @@ struct AddProductSheetView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         guard let pVal = priceValue else { return }
-                        let origVal = Double(originalPrice.trimmingCharacters(in: .whitespaces))
+                        let rawOrig = originalPrice.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let origVal: Double?
+                        if rawOrig.isEmpty {
+                            origVal = nil
+                        } else if let parsedOrig = Self.parseMoney(rawOrig), parsedOrig > 0 {
+                            origVal = parsedOrig
+                        } else {
+                            origVal = nil
+                        }
                         // A blank count leaves an existing item's stock as it is.
-                        let sVal = Int(stock.trimmingCharacters(in: .whitespaces)) ?? (existingItem == nil ? 0 : existingItem?.stock)
+                        let sVal = Int(stock.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespacesAndNewlines))
+                            ?? (existingItem == nil ? 0 : existingItem?.stock)
                         let cleanName = name.trimmingCharacters(in: .whitespaces)
                         vm.saveProduct(
                             // A scanned new item is saved under its barcode, like the web console does.

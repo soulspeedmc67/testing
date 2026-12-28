@@ -51,7 +51,9 @@ class CatalogueFile(context: Context) {
         val connection = (URL(BuildConfig.CATALOG_SERVER + "catalog/catalog.json").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 30_000
+            useCaches = false
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
             // Both, so "not modified" works even when the website compresses the
             // file (Apache then changes the ETag, but not the date).
             if (entries.isNotEmpty()) {
@@ -72,7 +74,12 @@ class CatalogueFile(context: Context) {
                     // the website checks the file itself, and a shorter one means products
                     // were really removed, so it is taken as it is.
                     val checked = data.optInt("format", 1) >= 2 || (shownCount >= 50 && (before == 0 || shownCount >= before * 0.9))
-                    if (data.optLong("version") <= 0 || !checked) {
+                    val incomingVersion = data.optLong("version")
+                    val isNewerOrEmpty = entries.isEmpty() || incomingVersion > version
+                    if (incomingVersion <= 0 || !checked || !isNewerOrEmpty) {
+                        if (incomingVersion > 0 && entries.isNotEmpty() && incomingVersion <= version) {
+                            return false
+                        }
                         Log.w(TAG, "Catalogue file refused: $shownCount products (had $before)")
                         return false
                     }
@@ -103,6 +110,9 @@ class CatalogueFile(context: Context) {
         val connection = (URL(BuildConfig.CATALOG_SERVER + "api/catalog/changes.php?since=$version").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 20_000
+            useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
         }
         return try {
             if (connection.responseCode != 200) {

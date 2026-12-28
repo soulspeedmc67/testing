@@ -196,6 +196,11 @@ final class CatalogueStore: ObservableObject {
             isLoading = false
         }
         refreshSpotlight()
+        #if TOBACCO_SECTION
+        CartViewModel.shared.syncPrices(with: newProducts + tobaccoProducts)
+        #else
+        CartViewModel.shared.syncPrices(with: newProducts)
+        #endif
     }
 
     private func startListeners() {

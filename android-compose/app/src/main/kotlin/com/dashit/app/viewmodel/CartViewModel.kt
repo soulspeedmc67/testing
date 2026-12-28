@@ -163,6 +163,53 @@ class CartViewModel : ViewModel() {
         recalculateBill()
     }
 
+    /** Updates prices, MRP, unit, and stock caps on cart items when the catalogue refreshes. */
+    fun syncPrices(products: List<Product>) {
+        if (products.isEmpty()) return
+        viewModelScope.launch {
+            val current = _items.value
+            if (current.isEmpty()) return@launch
+            val byId = products.associateBy { it.id }
+            var changed = false
+            val next = current.map { item ->
+                val product = byId[item.productId] ?: byId[item.id] ?: return@map item
+                val variant = if (item.id != item.productId) {
+                    product.variants?.firstOrNull { it.id == item.id }
+                } else null
+                val nextPrice = variant?.price ?: product.price
+                val nextOriginalPrice = if (variant != null) variant.originalPrice else product.originalPrice
+                val nextName = if (variant != null) "${product.name} (${variant.unit})" else product.name
+                val nextUnit = variant?.unit ?: product.unit
+                val nextImg = product.img.ifBlank { item.img }
+                val nextMaxQty = product.stock ?: item.maxQuantity
+                if (nextPrice == item.price &&
+                    nextOriginalPrice == item.originalPrice &&
+                    nextName == item.name &&
+                    nextUnit == item.unit &&
+                    nextImg == item.img &&
+                    nextMaxQty == item.maxQuantity
+                ) {
+                    item
+                } else {
+                    changed = true
+                    item.copy(
+                        name = nextName,
+                        unit = nextUnit,
+                        price = nextPrice,
+                        originalPrice = nextOriginalPrice,
+                        img = nextImg,
+                        cat = product.cat,
+                        maxQuantity = nextMaxQty
+                    )
+                }
+            }
+            if (changed) {
+                _items.value = next
+                recalculateBill()
+            }
+        }
+    }
+
     private fun recalculateBill() {
         val previousSubtotal = _bill.value.subtotal
         val bill = CartBillBreakdown.calculate(_items.value, _coupon.value, userOrdersCount())

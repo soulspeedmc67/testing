@@ -148,8 +148,18 @@ export default function ShopPage() {
         if (savedAddress) setLocation(JSON.parse(savedAddress));
       } catch (e) {}
     };
+    const handleCartUpdate = () => {
+      try {
+        const savedCart = localStorage.getItem("dashit_cart");
+        setCart(savedCart ? JSON.parse(savedCart) : []);
+      } catch (e) {}
+    };
     window.addEventListener("dashit_address_updated", handleAddressUpdate);
-    return () => window.removeEventListener("dashit_address_updated", handleAddressUpdate);
+    window.addEventListener("dashit_cart_updated", handleCartUpdate);
+    return () => {
+      window.removeEventListener("dashit_address_updated", handleAddressUpdate);
+      window.removeEventListener("dashit_cart_updated", handleCartUpdate);
+    };
   }, []);
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import {
   getDocs,
   updateDoc,
   deleteDoc,
+  deleteField,
   onSnapshot,
   query,
   where,
@@ -20,6 +21,8 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import { getDb, getFirebaseAuth } from "./firebase";
+import { syncEditedVariants, isValidFirestoreProductId } from "./productEdit";
+export { syncEditedVariants, isValidFirestoreProductId };
 import { onAuthStateChanged } from "firebase/auth";
 import {
   ORDER_CHANGE_WINDOW_SECONDS,
@@ -388,42 +391,182 @@ export function watchProducts(callback) {
   };
 }
 
+function broadcastProductsPatched(part) {
+  if (typeof window === "undefined" || !Array.isArray(part) || part.length === 0) return;
+  try {
+    window.dispatchEvent(new CustomEvent("dashit_products_patched", { detail: part }));
+  } catch (e) {}
+}
+
 export async function upsertProduct(product) {
   const { id, ...data } = product;
-  const prodId = id ? String(id) : `PROD-${Date.now()}`;
-  const itemToSave = { id: prodId, barcode: prodId, active: true, ...data };
+  const prodId = id ? String(id).trim() : `PROD-${Date.now()}`;
+  if (!isValidFirestoreProductId(prodId)) {
+    throw new Error("Invalid product ID.");
+  }
 
-  // 1. Immediately save to localStorage and broadcast cross-tab
+  const cleanData = { ...data };
+  const orig = Number(cleanData.originalPrice);
+  const hasOrig = Number.isFinite(orig) && orig > 0;
+  if (hasOrig) {
+    cleanData.originalPrice = orig;
+  } else {
+    delete cleanData.originalPrice;
+  }
+  delete cleanData.mrp;
+
+  const itemToSave = { id: prodId, barcode: cleanData.barcode || prodId, active: true, ...cleanData };
+
+  // Write to Firestore first so any permission/validation failure stops before
+  // pretending the item reached the store.
+  const db = getDb();
+  if (db) {
+    const payload = {
+      active: true,
+      ...cleanData,
+      ...(hasOrig ? {} : { originalPrice: deleteField() }),
+      mrp: deleteField(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, "products", prodId), payload, { merge: true });
+  }
+
   if (typeof window !== "undefined") {
     try {
       const custom = JSON.parse(localStorage.getItem("dashit_custom_products") || "[]");
       const updated = [itemToSave, ...custom.filter((p) => String(p.id || p.barcode) !== prodId)];
       localStorage.setItem("dashit_custom_products", JSON.stringify(updated));
 
-      // Remove from deleted list if re-added
       const deleted = JSON.parse(localStorage.getItem("dashit_deleted_products") || "[]");
       const unDeleted = deleted.filter((dId) => String(dId) !== prodId);
       localStorage.setItem("dashit_deleted_products", JSON.stringify(unDeleted));
-
-      window.dispatchEvent(new CustomEvent("dashit_products_updated"));
+      localStorage.removeItem("dashit_products_cache");
     } catch (e) {
       console.warn("localStorage save error:", e);
     }
   }
 
-  // 2. Sync to Firestore in the background (fail-safe)
-  const db = getDb();
-  if (db) {
-    try {
-      const payload = { active: true, ...data, updatedAt: serverTimestamp() };
-      await setDoc(doc(db, "products", prodId), payload, { merge: true });
-    } catch (err) {
-      console.warn("Firestore upsertProduct warning (saved locally):", err?.message);
-    }
-  }
-
+  broadcastProductsPatched([
+    {
+      id: prodId,
+      fields: {
+        ...itemToSave,
+        ...(hasOrig ? {} : { originalPrice: null, mrp: null }),
+        updatedAt: Date.now(),
+      },
+    },
+  ]);
   invalidateProductCache();
   return prodId;
+}
+
+/** Strict product edit helper for price, MRP, name, unit, stock, aisle, and photo. */
+export async function updateProductDetails(productId, updates = {}) {
+  const targetId = String(productId || "").trim();
+  if (!isValidFirestoreProductId(targetId)) {
+    throw new Error("Invalid product ID.");
+  }
+  const db = getDb();
+  if (!db) {
+    throw new Error("Not connected to the shop's database.");
+  }
+
+  const priceNum = Number(updates.price);
+  if (!Number.isFinite(priceNum) || priceNum < 0) {
+    throw new Error("Enter a valid selling price.");
+  }
+
+  const hasMrp =
+    updates.originalPrice !== null &&
+    updates.originalPrice !== undefined &&
+    updates.originalPrice !== "" &&
+    Number(updates.originalPrice) > 0;
+  const origNum = hasMrp ? Number(updates.originalPrice) : null;
+
+  const localFields = {
+    price: priceNum,
+    active: true,
+    updatedAt: Date.now(),
+  };
+  const firestoreFields = {
+    price: priceNum,
+    active: true,
+    mrp: deleteField(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (typeof updates.name === "string" && updates.name.trim()) {
+    localFields.name = updates.name.trim();
+    firestoreFields.name = localFields.name;
+  }
+  if (typeof updates.unit === "string") {
+    localFields.unit = updates.unit.trim() || "1 pc";
+    firestoreFields.unit = localFields.unit;
+  }
+  if (typeof updates.cat === "string" && updates.cat.trim()) {
+    localFields.cat = updates.cat.trim();
+    firestoreFields.cat = localFields.cat;
+  }
+  if (typeof updates.distributor === "string") {
+    localFields.distributor = updates.distributor.trim();
+    firestoreFields.distributor = localFields.distributor;
+  }
+  if (typeof updates.img === "string") {
+    localFields.img = updates.img.trim();
+    firestoreFields.img = localFields.img;
+  }
+  if (updates.badge !== undefined) {
+    const cleanBadge = String(updates.badge || "").trim();
+    if (cleanBadge) {
+      localFields.badge = cleanBadge;
+      firestoreFields.badge = cleanBadge;
+    } else {
+      localFields.badge = null;
+      firestoreFields.badge = deleteField();
+    }
+  }
+  if (hasMrp && Number.isFinite(origNum)) {
+    localFields.originalPrice = origNum;
+    localFields.mrp = null;
+    firestoreFields.originalPrice = origNum;
+  } else {
+    localFields.originalPrice = null;
+    localFields.mrp = null;
+    firestoreFields.originalPrice = deleteField();
+  }
+  if (updates.stock !== undefined && updates.stock !== null && updates.stock !== "") {
+    const stockNum = Math.max(0, Math.round(Number(updates.stock) || 0));
+    localFields.stock = stockNum;
+    firestoreFields.stock = stockNum;
+  }
+  if (typeof updates.inStock === "boolean") {
+    localFields.inStock = updates.inStock;
+    firestoreFields.inStock = updates.inStock;
+  }
+
+  const nextVariants = syncEditedVariants(
+    updates.existingVariants,
+    localFields.unit,
+    priceNum,
+    origNum
+  );
+  if (nextVariants) {
+    localFields.variants = nextVariants;
+    firestoreFields.variants = nextVariants;
+  }
+
+  await setDoc(doc(db, "products", targetId), firestoreFields, { merge: true });
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("dashit_products_cache");
+    } catch (e) {}
+  }
+
+  mirrorProductFieldsLocally([{ id: targetId, fields: localFields }]);
+  broadcastProductsPatched([{ id: targetId, fields: localFields }]);
+  invalidateProductCache();
+  return localFields;
 }
 
 export async function deleteProduct(productId) {
@@ -458,6 +601,7 @@ export async function deleteProduct(productId) {
       { active: false, deletedAt: serverTimestamp(), updatedAt: serverTimestamp() },
       { merge: true }
     );
+    broadcastProductsPatched([{ id: targetId, fields: { active: false } }]);
   } catch (e) {
     console.warn("deleteProduct Firestore warning:", e?.message);
   }
@@ -481,7 +625,10 @@ function mirrorProductFieldsLocally(changes) {
     custom.forEach((item) => {
       const fields = byId.get(String(item.id || item.barcode));
       if (fields) {
-        Object.assign(item, fields);
+        for (const [k, v] of Object.entries(fields)) {
+          if (v === null) delete item[k];
+          else item[k] = v;
+        }
         touched = true;
       }
     });

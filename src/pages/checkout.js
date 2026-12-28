@@ -21,6 +21,7 @@ import {
   Clock,
 } from "lucide-react";
 import SEO from "../components/SEO";
+import { reconcileCartItems } from "../lib/cartSync";
 import ProductImage from "../components/ProductImage";
 import ProductCard from "../components/ProductCard";
 import LocationPickerModal from "../components/LocationPickerModal";
@@ -227,28 +228,7 @@ export default function CheckoutPage() {
      up to date from the catalogue, so the order is placed at today's prices. */
   useEffect(() => {
     if (liveProducts.length === 0 || cartItems.length === 0) return;
-    const byId = new Map(liveProducts.map((p) => [String(p.id), p]));
-    let changed = false;
-    const next = [];
-    for (const item of cartItems) {
-      const live = byId.get(String(item.id || item.barcode));
-      if (!live) {
-        changed = true;
-        continue;
-      }
-      const updated = {
-        ...item,
-        name: live.name || item.name,
-        price: live.price,
-        originalPrice: live.originalPrice ?? null,
-        stock: live.stock,
-        inStock: live.inStock,
-        img: live.img || item.img,
-        unit: live.unit || item.unit,
-      };
-      if (updated.price !== item.price || updated.stock !== item.stock || updated.originalPrice !== item.originalPrice) changed = true;
-      next.push(updated);
-    }
+    const { items: next, changed } = reconcileCartItems(cartItems, liveProducts, { removeMissing: true });
     if (changed) saveCart(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveProducts]);

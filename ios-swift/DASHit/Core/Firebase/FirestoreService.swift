@@ -60,7 +60,9 @@ final class FirestoreService {
                     catalogue[doc.documentID] = nil
                     continue
                 }
-                if data["id"] == nil { data["id"] = doc.documentID }
+                // Always trust Firestore's document key so edits via Product.id
+                // never write to a duplicate or mismatched document path.
+                data["id"] = doc.documentID
                 catalogue[doc.documentID] = try? decoder.decode(Product.self, from: data)
             }
             return newest
